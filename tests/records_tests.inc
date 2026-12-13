@@ -1,0 +1,106 @@
+// Task 2: the catalogue and the record files.
+#include "catalogue.hpp"
+#include "records.hpp"
+
+#include <set>
+#include <string>
+
+static tc::RaceRecord sample_race()
+{
+    tc::RaceRecord r;
+    r.dev = false;
+    r.date = "2026-12-13";
+    r.mode = tc::Mode::driver;
+    r.career_key = "dc-00020001";
+    r.season_index = 1;
+    r.season_year = 2026;
+    r.season_key = "y2026";
+    r.track = "monaco";
+    r.team = "ferrari_2026";
+    r.grid = 3;
+    r.finish_pos = 1;
+    r.status = tc::Finish::finished;
+    r.laps = 20;
+    r.laps_led = 18;
+    r.fastest_lap = true;
+    r.wet = false;
+    r.clean = true;
+    r.beat_teammate = 'y';
+    r.lowest_pos = 4;
+    r.length_km = 66.7f;
+    return r;
+}
+
+TEST(catalogue_has_25_unique_ids)
+{
+    CHECK(tc::kTrophies.size() == 25);
+    std::set<std::string_view> ids;
+    for (const tc::Trophy &t : tc::kTrophies) {
+        ids.insert(t.id);
+        CHECK(!t.name.empty() && t.name.size() <= 40);
+        CHECK(!t.description.empty() && t.description.size() <= 120);
+    }
+    CHECK(ids.size() == 25);
+    CHECK(tc::find_trophy("grand_slam")->target == 0);
+    CHECK(tc::find_trophy("centurion")->target == 100);
+    CHECK(tc::find_trophy("leader_of_the_pack")->target == 100);
+    CHECK(tc::find_trophy("double_digits")->target == 10);
+    CHECK(tc::find_trophy("grand_tour")->target == 24);
+    CHECK(tc::find_trophy("globetrotter")->target == 10);
+    CHECK(tc::find_trophy("journeyman")->target == 5);
+    CHECK(tc::find_trophy("time_traveller")->target == 5);
+    CHECK(tc::find_trophy("purple_patch")->target == 10);
+    CHECK(tc::find_trophy("teammate_destroyer")->target == 10);
+    CHECK(tc::find_trophy("podium_collector")->target == 25);
+    CHECK(tc::find_trophy("nope") == nullptr);
+    CHECK(tc::kTrophies.back().id == "hall_of_fame");
+}
+
+TEST(race_line_round_trip)
+{
+    tc::RaceRecord r = sample_race();
+    auto back = tc::race_from_line(tc::to_line(r));
+    CHECK(back.has_value());
+    if (!back)
+        return;
+    CHECK(back->version == 1 && !back->dev && back->date == "2026-12-13" && back->mode == tc::Mode::driver);
+    CHECK(back->career_key == "dc-00020001" && back->season_index == 1 && back->season_year == 2026);
+    CHECK(back->season_key == "y2026" && back->track == "monaco" && back->team == "ferrari_2026");
+    CHECK(back->grid == 3 && back->finish_pos == 1 && back->status == tc::Finish::finished);
+    CHECK(back->laps == 20 && back->laps_led == 18 && back->fastest_lap && !back->wet && back->clean);
+    CHECK(back->beat_teammate == 'y' && back->lowest_pos == 4);
+    CHECK(back->length_km > 66.6f && back->length_km < 66.8f);
+
+    r.track = "a,b";
+    r.season_key = "swofty.x/f1_2017\r\n";
+    auto odd = tc::race_from_line(tc::to_line(r));
+    CHECK(odd && odd->track == "a_b" && odd->season_key == "swofty.x/f1_2017__");
+}
+
+TEST(bad_lines_skipped)
+{
+    std::string good = tc::to_line(sample_race());
+    std::string truncated = good.substr(0, good.size() / 2);
+    std::string future = good;
+    future.replace(0, 1, "2"); // version 2
+    std::string text = good + "\r\n\n" + good + "\n" + future + "\n" + truncated;
+    auto loaded = tc::load_races(text);
+    CHECK(loaded.rows.size() == 2);
+    CHECK(loaded.skipped == 2);
+}
+
+TEST(lap_and_unlock_round_trip)
+{
+    tc::LapLed l{true, "2026-12-13", "1734000000000", 7};
+    auto lb = tc::lap_from_line(tc::to_line(l));
+    CHECK(lb && lb->dev && lb->date == "2026-12-13" && lb->session_id == "1734000000000" && lb->lap == 7);
+
+    tc::Unlock u{"grand_slam", "2026-12-13", "race:2026-12-13:monaco", false};
+    auto ub = tc::unlock_from_line(tc::to_line(u));
+    CHECK(ub && ub->id == "grand_slam" && ub->date == "2026-12-13" && ub->source == "race:2026-12-13:monaco" && !ub->dev);
+
+    auto laps = tc::load_laps(tc::to_line(l) + "\ngarbage\n");
+    CHECK(laps.rows.size() == 1 && laps.skipped == 1);
+    auto unlocks = tc::load_unlocks(tc::to_line(u) + "\n");
+    CHECK(unlocks.rows.size() == 1 && unlocks.skipped == 0);
+}

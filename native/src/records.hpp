@@ -1,0 +1,215 @@
+// The record files: races.csv, laps_led.csv and trophies.csv. Comma-separated, no quoting: free-text
+// fields are sanitised on write. A line that doesn't parse is skipped and counted, never fatal.
+#pragma once
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace tc {
+
+enum class Mode : char { gp = 'g', driver = 'd', my_team = 'm' };
+enum class Finish : uint8_t { finished = 3, dnf = 4, dsq = 5, nc = 6, retired = 7 };
+
+struct RaceRecord {
+    int version = 1;
+    bool dev = false;
+    std::string date; // YYYY-MM-DD
+    Mode mode = Mode::gp;
+    std::string career_key;
+    int season_index = -1; // -1: none
+    int season_year = 0;   // 0: none
+    std::string season_key; // y<year> in a career, else the content id, else "stock"
+    std::string track, team;
+    int grid = 0, finish_pos = 0;
+    Finish status = Finish::finished;
+    int laps = 0, laps_led = 0;
+    bool fastest_lap = false, wet = false, clean = false;
+    char beat_teammate = '-'; // 'y', 'n' or '-'
+    int lowest_pos = 0;
+    float length_km = 0;
+};
+
+struct LapLed {
+    bool dev = false;
+    std::string date;
+    std::string session_id;
+    int lap = 0;
+};
+
+struct Unlock {
+    std::string id, date, source; // source: "race:<date>:<track>", "career" or "history"
+    bool dev = false;
+};
+
+template <class T> struct Loaded {
+    std::vector<T> rows;
+    size_t skipped = 0;
+};
+
+namespace detail {
+
+inline std::string clean(std::string_view s)
+{
+    std::string out(s);
+    for (char &c : out)
+        if (c == ',' || c == '\r' || c == '\n')
+            c = '_';
+    return out;
+}
+
+inline std::vector<std::string_view> split(std::string_view line)
+{
+    std::vector<std::string_view> f;
+    size_t start = 0;
+    for (size_t i = 0; i <= line.size(); i++)
+        if (i == line.size() || line[i] == ',') {
+            f.push_back(line.substr(start, i - start));
+            start = i + 1;
+        }
+    return f;
+}
+
+inline bool to_int(std::string_view s, int &out)
+{
+    if (s.empty())
+        return false;
+    auto r = std::from_chars(s.data(), s.data() + s.size(), out);
+    return r.ec == std::errc() && r.ptr == s.data() + s.size();
+}
+
+inline bool to_flag(std::string_view s, bool &out)
+{
+    if (s == "y" || s == "n") {
+        out = s == "y";
+        return true;
+    }
+    return false;
+}
+
+inline std::string_view trim_cr(std::string_view s)
+{
+    while (!s.empty() && (s.back() == '\r' || s.back() == '\n'))
+        s.remove_suffix(1);
+    return s;
+}
+
+template <class T, class F> Loaded<T> load(std::string_view text, F parse)
+{
+    Loaded<T> out;
+    size_t start = 0;
+    while (start <= text.size()) {
+        size_t end = text.find('\n', start);
+        std::string_view line = trim_cr(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
+        if (!line.empty()) {
+            if (auto v = parse(line))
+                out.rows.push_back(std::move(*v));
+            else
+                out.skipped++;
+        }
+        if (end == std::string_view::npos)
+            break;
+        start = end + 1;
+    }
+    return out;
+}
+
+} // namespace detail
+
+inline std::string to_line(const RaceRecord &r)
+{
+    char len[32];
+    std::snprintf(len, sizeof len, "%.1f", r.length_km);
+    std::string s = std::to_string(r.version) + ',' + (r.dev ? 'y' : 'n') + ',' + detail::clean(r.date) + ',' +
+                    char(r.mode) + ',' + detail::clean(r.career_key) + ',' + std::to_string(r.season_index) + ',' +
+                    std::to_string(r.season_year) + ',' + detail::clean(r.season_key) + ',' + detail::clean(r.track) +
+                    ',' + detail::clean(r.team) + ',' + std::to_string(r.grid) + ',' + std::to_string(r.finish_pos) +
+                    ',' + std::to_string(int(r.status)) + ',' + std::to_string(r.laps) + ',' +
+                    std::to_string(r.laps_led) + ',' + (r.fastest_lap ? 'y' : 'n') + ',' + (r.wet ? 'y' : 'n') + ',' +
+                    (r.clean ? 'y' : 'n') + ',' + r.beat_teammate + ',' + std::to_string(r.lowest_pos) + ',' + len;
+    return s;
+}
+
+inline std::optional<RaceRecord> race_from_line(std::string_view line)
+{
+    auto f = detail::split(detail::trim_cr(line));
+    if (f.size() != 21)
+        return std::nullopt;
+    RaceRecord r;
+    int status = 0;
+    if (!detail::to_int(f[0], r.version) || r.version != 1 || !detail::to_flag(f[1], r.dev) || f[2].size() != 10)
+        return std::nullopt;
+    r.date = f[2];
+    if (f[3].size() != 1 || (f[3][0] != 'g' && f[3][0] != 'd' && f[3][0] != 'm'))
+        return std::nullopt;
+    r.mode = Mode(f[3][0]);
+    r.career_key = f[4];
+    if (!detail::to_int(f[5], r.season_index) || !detail::to_int(f[6], r.season_year))
+        return std::nullopt;
+    r.season_key = f[7];
+    r.track = f[8];
+    r.team = f[9];
+    if (!detail::to_int(f[10], r.grid) || !detail::to_int(f[11], r.finish_pos) || !detail::to_int(f[12], status) ||
+        status < 3 || status > 7 || !detail::to_int(f[13], r.laps) || !detail::to_int(f[14], r.laps_led) ||
+        !detail::to_flag(f[15], r.fastest_lap) || !detail::to_flag(f[16], r.wet) || !detail::to_flag(f[17], r.clean))
+        return std::nullopt;
+    r.status = Finish(status);
+    if (f[18].size() != 1 || (f[18][0] != 'y' && f[18][0] != 'n' && f[18][0] != '-'))
+        return std::nullopt;
+    r.beat_teammate = f[18][0];
+    if (!detail::to_int(f[19], r.lowest_pos) || f[20].empty())
+        return std::nullopt;
+    try {
+        size_t used = 0;
+        r.length_km = std::stof(std::string(f[20]), &used);
+        if (used != f[20].size())
+            return std::nullopt;
+    } catch (...) {
+        return std::nullopt;
+    }
+    return r;
+}
+
+inline std::string to_line(const LapLed &l)
+{
+    return std::string(l.dev ? "y" : "n") + ',' + detail::clean(l.date) + ',' + detail::clean(l.session_id) + ',' +
+           std::to_string(l.lap);
+}
+
+inline std::optional<LapLed> lap_from_line(std::string_view line)
+{
+    auto f = detail::split(detail::trim_cr(line));
+    LapLed l;
+    if (f.size() != 4 || !detail::to_flag(f[0], l.dev) || f[1].size() != 10 || f[2].empty() ||
+        !detail::to_int(f[3], l.lap))
+        return std::nullopt;
+    l.date = f[1];
+    l.session_id = f[2];
+    return l;
+}
+
+inline std::string to_line(const Unlock &u)
+{
+    return detail::clean(u.id) + ',' + detail::clean(u.date) + ',' + detail::clean(u.source) + ',' + (u.dev ? 'y' : 'n');
+}
+
+inline std::optional<Unlock> unlock_from_line(std::string_view line)
+{
+    auto f = detail::split(detail::trim_cr(line));
+    Unlock u;
+    if (f.size() != 4 || f[0].empty() || f[1].size() != 10 || !detail::to_flag(f[3], u.dev))
+        return std::nullopt;
+    u.id = f[0];
+    u.date = f[1];
+    u.source = f[2];
+    return u;
+}
+
+inline Loaded<RaceRecord> load_races(std::string_view text) { return detail::load<RaceRecord>(text, race_from_line); }
+inline Loaded<LapLed> load_laps(std::string_view text) { return detail::load<LapLed>(text, lap_from_line); }
+inline Loaded<Unlock> load_unlocks(std::string_view text) { return detail::load<Unlock>(text, unlock_from_line); }
+
+} // namespace tc
