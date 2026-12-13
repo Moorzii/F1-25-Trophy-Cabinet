@@ -43,7 +43,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc1";
+constexpr const char *kVersion = "v1.0.0-tc2";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -744,7 +744,7 @@ SWOFTY_ON_LOAD
     s.storage_ok = st::available();
     tlog("loaded! live %s, race HUD notifications %s, popup %s, storage %s, notifications %s, minimum race %.*s, "
          "detailed log %s",
-         live::available() ? "on" : "off (is the experimental feature 'telemetry' on?)", hud::available() ? "on" : "off",
+         live::available() ? "on" : "waiting for a session", hud::available() ? "on" : "off",
          swofty::popup::available() ? "on" : "off", s.storage_ok ? "on" : "OFF: nothing will be saved",
          notifications ? "on" : "off", int(std::string_view(min_length).size()), std::string_view(min_length).data(),
          detailed_log ? "on" : "off");
