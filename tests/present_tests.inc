@@ -54,3 +54,17 @@ TEST(toast_under_200)
         CHECK(tc::toast_detail(t.id).size() <= 200 && tc::toast_detail(t.id) == t.name);
     CHECK(std::string_view(tc::kToastTitle) == "TROPHY UNLOCKED");
 }
+
+TEST(screen_title_uses_stock_markup)
+{
+    // the generated settings pages style the second word with {s:17_regular_uber}; the count takes its place
+    CHECK(tc::screen_title(14) == "TROPHY CABINET  {s:17_regular_uber}14 / 25{/s}");
+}
+
+TEST(about_text_forms)
+{
+    CHECK(tc::about_text(0, "", "") == "0 of 25 trophies unlocked.\nWin races in Grand Prix, Career, My Team and Instant Race to fill the cabinet.");
+    CHECK(tc::about_text(3, "grand_slam", "2026-12-12") ==
+          "3 of 25 trophies unlocked.\nLatest: GRAND SLAM, 12 DEC 2026.");
+    CHECK(tc::about_text(3, "nope", "2026-12-12") == "3 of 25 trophies unlocked.");
+}

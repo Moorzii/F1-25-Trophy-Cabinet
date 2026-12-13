@@ -47,6 +47,26 @@ inline std::string header(int unlocked)
 
 inline std::string tile_description(int unlocked) { return std::to_string(unlocked) + " of 25 trophies"; }
 
+// The screen's title, in the generated settings pages' own style: "TROPHY CABINET  14 / 25", the count in
+// the page's second-word style.
+inline std::string screen_title(int unlocked)
+{
+    return "TROPHY CABINET  {s:17_regular_uber}" + std::to_string(unlocked) + " / 25{/s}";
+}
+
+// The about panel: the count, then the latest unlock, or a nudge before the first.
+inline std::string about_text(int unlocked, std::string_view latest_id, std::string_view latest_date)
+{
+    std::string s = std::to_string(unlocked) + " of 25 trophies unlocked.";
+    if (unlocked == 0)
+        return s + "\nWin races in Grand Prix, Career, My Team and Instant Race to fill the cabinet.";
+    if (const Trophy *t = find_trophy(latest_id)) {
+        std::string d = date_text(latest_date);
+        s += "\nLatest: " + std::string(t->name) + (d.empty() ? "" : ", " + d) + ".";
+    }
+    return s;
+}
+
 inline std::string toast_detail(std::string_view id)
 {
     const Trophy *t = find_trophy(id);
