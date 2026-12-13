@@ -150,10 +150,8 @@ public:
             return std::nullopt;
         if (s.player < 0)
             return std::nullopt; // loading, or split screen: settle decides from had_player_
-        if (!type_seen_) {
-            type_seen_ = true;
-            type_ = s.type;
-        }
+        if (s.type != 0)
+            type_ = s.type; // the type can read 0 for the first frames of a session: keep the latest real one
         if (s.game_mode == 2)
             time_trial_ = true;
         if (!first_player_)

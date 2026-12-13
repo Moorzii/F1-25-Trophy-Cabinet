@@ -430,3 +430,15 @@ TEST(season_keys)
     CHECK(tc::season_key(false, 0, "").empty());
     CHECK(tc::season_key(true, 0, "pack/x") == "pack/x");
 }
+
+TEST(session_type_read_late)
+{
+    // test 2: the first sample came 0.1 s after session.start with type 0; the race's type arrived later
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    tc::SessionSnap early = trk::snap(1, 0);
+    early.type = 0;
+    t.frame(early);
+    t.frame(trk::snap(1, 1, 3));
+    CHECK(trk::rec(t.settle()) != nullptr);
+}
