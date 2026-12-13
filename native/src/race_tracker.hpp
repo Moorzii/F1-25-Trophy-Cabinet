@@ -72,7 +72,8 @@ enum class NotCounted {
     player_changed,
     restarted,
     quit,
-    no_finish_data
+    no_finish_data,
+    not_driven
 };
 
 inline const char *name(NotCounted n)
@@ -92,6 +93,7 @@ inline const char *name(NotCounted n)
     case NotCounted::restarted: return "restarted";
     case NotCounted::quit: return "quit before the flag";
     case NotCounted::no_finish_data: return "no finishing position";
+    case NotCounted::not_driven: return "no lap driven (simulated)";
     }
     return "?";
 }
@@ -247,6 +249,8 @@ public:
         }
         if (!why && pos_ <= 0)
             why = NotCounted::no_finish_data;
+        if (!why && max_lap_ < 1)
+            why = NotCounted::not_driven; // simulated from the menu: the lap counter never moved
         if (why) {
             detail_.push_back(std::string("not counted: ") + name(*why));
             return *why;

@@ -43,7 +43,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc3";
+constexpr const char *kVersion = "v1.0.0-tc4";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -388,6 +388,17 @@ void career_tick()
 
     if (!swofty::standings::complete(*season))
         return;
+    // the next season starts in this season's final constructors' order: save it now, because a career's
+    // standings may only show up after the next season's first round has scored (test 3)
+    if (!cons.empty() && !s.career.start_for(si + 1)) {
+        tc::SeasonStart next{si + 1, {}};
+        for (const auto &row : cons)
+            next.team_order.push_back(row.team);
+        s.career.starts.push_back(next);
+        auto r = append_line(path, tc::season_start_line(next));
+        tlog("career %s season %d: next season's start order saved from the final table (%s)", key.c_str(), si + 1,
+             st::name(r));
+    }
     for (const auto &[season_done, id] : s.career.titles)
         if (season_done == si)
             return; // this season's titles were settled before

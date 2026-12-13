@@ -442,3 +442,13 @@ TEST(session_type_read_late)
     t.frame(trk::snap(1, 1, 3));
     CHECK(trk::rec(t.settle()) != nullptr);
 }
+
+TEST(simulated_race_not_counted)
+{
+    // test 3: a race simulated from the menu finishes with no lap driven (counter never moves)
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    t.frame(trk::snap(20, 0));
+    t.frame(trk::snap(3, 0, 3));
+    CHECK(trk::why(t.settle(), tc::NotCounted::not_driven));
+}
