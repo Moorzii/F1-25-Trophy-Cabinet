@@ -21,6 +21,8 @@
 
 ## Ideas for later
 
+- **1.1 headline: "Your silverware"** (agreed 13 Dec): a second section or page on the cabinet screen listing real results from races.csv, such as wins and podiums per Grand Prix ("AUSTRALIAN GP: 2 WINS, 1 PODIUM") and career titles ("2020 DRIVERS' CHAMPION"). Same settings-page screen style, text rows only. Showing trophy pictures needs the badge grid, and first a check whether F1 25 ships 2D trophy images.
+
 - 1.x: a badge grid screen with icons, modelled on Customisation → Badges.
 
 ## The screen (13 Dec)
