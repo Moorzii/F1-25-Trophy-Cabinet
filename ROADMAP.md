@@ -37,3 +37,15 @@
 - Launcher fix written (branch `fix-home-tile-routes` in the swoftylauncher clone; patch `0001-fix-ui-open-a-ui.route-screen-from-its-home-tile.patch`): `clone_route_groups` also adds an fe_home route named after the record, built like mod_menu, and gives the screen ADDON SETTINGS' Back (to the main menu). New test plus all 2757 swofty-core lib tests pass; cargo fmt clean.
 - Plan: race testing goes on now. If the fix isn't merged when everything else is tested, 1.0 ships the collection as the game's popup from an ADDON SETTINGS row, and the screen comes in 1.1.
 - Live state: on for Steam 26566308 (`[live] on`); `live::available()` reads false at load only because no session is up (tc2 says "waiting for a session").
+
+## Test 2 (13 Dec, 1-lap Monaco, not won): race read as "not a race"
+
+- The live session type read 0 at the first sample (0.1 s after session.start), and the tracker kept the first value. tc3 keeps the latest non-zero type (test `session_type_read_late`).
+- Confirmed from the log: every AI car `ai_driving`, the player human; track name `monaco` (stock name matches Monaco Crown); track wetness 0.0 on the 0..1 scale; `total_laps` 1 from memory; the session context gives mode `grand_prix`, content '' (stock box), no room; no flow-state name matched the multiplayer list (most read as `#hash`).
+
+## Next session: start here
+
+1. Brad: BUILD_TEST.bat (tc3), DEV_ANY_LENGTH_ON.bat still on, Detailed log on, one 1-lap race (any track). Read `race counted:`, the verdicts, the popup line and its trigger, and `lap N led`.
+2. Then test 3 (a short career race): career key, season index/year, the season-start snapshot line.
+3. The launcher fix (`fix-home-tile-routes` in /home/claude/swofty, patch in outputs): Brad hasn't said yet whether to push it to his fork or apply the patch himself. Release plan: if it isn't merged when tests 2 and 3 pass, ship 1.0 with the collection as a popup from an ADDON SETTINGS row and the screen in 1.1.
+4. Then Tasks 11–12 (release build, zip, notes, repo — ask Brad before creating it — descriptions).
