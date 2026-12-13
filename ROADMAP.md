@@ -49,3 +49,8 @@
 2. Then test 3 (a short career race): career key, season index/year, the season-start snapshot line.
 3. The launcher fix (`fix-home-tile-routes` in /home/claude/swofty, patch in outputs): Brad hasn't said yet whether to push it to his fork or apply the patch himself. Release plan: if it isn't merged when tests 2 and 3 pass, ship 1.0 with the collection as a popup from an ADDON SETTINGS row and the screen in 1.1.
 4. Then Tasks 11–12 (release build, zip, notes, repo — ask Brad before creating it — descriptions).
+
+## Test 3 (13 Dec, career races) and the PR
+
+- Career detected (dc-00070000, season 0, y2020); races counted; Maiden Win and From the Back unlocked; the popup showed "back in the menus" in the stock style. A simulated race counted (Clean Sheet, Charge): fixed in tc4 (`not_driven`). The career's standings only appeared after round 1, so no season-start snapshot: tc4 also saves the next season's start from the final table.
+- Launcher fix PR: Swofty-Developments/SwoftyLauncher#2023 (open, opened 13 Dec). Release waits for it: then set compat.launcher to the launcher that ships it, test the screen once, and do Tasks 11–12 (drafts in docs/release/v1.0.0-drafts.md).
