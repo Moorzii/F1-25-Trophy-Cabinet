@@ -43,6 +43,7 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 - Wet race: you ran intermediates or wets, or the track was wet, for at least half of your laps.
 - Career titles need you to have raced at least half of that season's rounds with Trophy Cabinet installed.
 - Works with any seasons and tracks the game has loaded: circuits, teams and seasons are read from the game.
+- Time Traveller counts career seasons, and Grand Prix seasons from season addons. The game's own Grand Prix season shares its year with the stock career, so it isn't counted on its own.
 
 ## Settings (ADDON SETTINGS)
 

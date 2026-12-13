@@ -364,3 +364,69 @@ TEST(not_counted_names)
     CHECK(std::string_view(tc::name(tc::NotCounted::other_human)) == "another human-driven car");
     CHECK(std::string_view(tc::name(tc::NotCounted::too_short)) == "shorter than 25% race distance");
 }
+
+TEST(missing_lap_reading_is_not_a_crossing)
+{
+    // C1: one frame without the progress group (lap and position unknown) must not look like a flashback
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    t.frame(trk::snap(2, 0));
+    t.frame(trk::snap(2, 1)); // lap 1 ends P2
+    tc::SessionSnap gap = trk::snap(2, 1);
+    gap.cars[0].lap.reset();
+    gap.cars[0].position.reset();
+    CHECK(!t.frame(gap).has_value());
+    CHECK(!t.frame(trk::snap(1, 1)).has_value()); // P1 mid-lap 2: lap 1 stays P2, no lap led
+    t.frame(trk::snap(1, 2, 3));
+    auto r = trk::rec(t.settle());
+    CHECK(r && r->laps == 2 && r->laps_led == 1 && r->lowest_pos == 2);
+}
+
+TEST(served_penalty_is_not_clean)
+{
+    // C2: drive-throughs, stop-gos and time penalties are unserved counts; once seen, the race isn't clean
+    auto run = [](auto first, auto second) {
+        tc::RaceTracker t;
+        t.begin(trk::ctx());
+        tc::SessionSnap a = trk::snap(1, 0), b = trk::snap(1, 1), c = trk::snap(1, 1, 3);
+        first(a.cars[0]);
+        second(b.cars[0]);
+        t.frame(a);
+        t.frame(b);
+        t.frame(c);
+        auto r = trk::rec(t.settle());
+        return r && r->clean;
+    };
+    auto none = [](tc::CarSnap &) {};
+    CHECK(run(none, none));
+    CHECK(!run([](tc::CarSnap &c) { c.drive_through = 1; }, none));
+    CHECK(!run([](tc::CarSnap &c) { c.stop_go = 1; }, none));
+    CHECK(!run([](tc::CarSnap &c) { c.time_penalty_s = 5.f; }, none));
+    CHECK(!run([](tc::CarSnap &c) { c.warnings = 2; }, [](tc::CarSnap &c) { c.warnings = 0; }));
+    CHECK(!run(none, [](tc::CarSnap &c) { c.warnings.reset(); })); // a frame without the penalties group: unknown
+}
+
+TEST(missing_status_on_last_frame_keeps_result)
+{
+    // I1: a last frame without the classification group keeps the last real status and position
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    trk::drive(t, {1, 1, 1});
+    tc::SessionSnap gone = trk::snap(1, 3);
+    gone.cars[0].result_status.reset();
+    gone.cars[0].position.reset();
+    t.frame(gone);
+    auto r = trk::rec(t.settle());
+    CHECK(r && r->finish_pos == 1 && r->status == tc::Finish::finished);
+}
+
+TEST(season_keys)
+{
+    // I4: a career season is its year; a Grand Prix is its content box; the stock Grand Prix box has no
+    // known year, so it doesn't count as a season (it would double-count the stock career's)
+    CHECK(tc::season_key(true, 2025, "") == "y2025");
+    CHECK(tc::season_key(true, 2017, "swofty.classic-seasons-2017/f1_2017") == "y2017");
+    CHECK(tc::season_key(false, 0, "swofty.classic-seasons-2017/f1_2017") == "swofty.classic-seasons-2017/f1_2017");
+    CHECK(tc::season_key(false, 0, "").empty());
+    CHECK(tc::season_key(true, 0, "pack/x") == "pack/x");
+}

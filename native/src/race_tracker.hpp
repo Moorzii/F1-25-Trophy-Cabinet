@@ -17,9 +17,10 @@ namespace tc {
 struct CarSnap {
     uint32_t vehicle = 0;
     bool racer = false, player = false, ai_driving = false;
-    int position = 0; // 0: unknown this frame
-    int lap = 0;      // the game's counter: 0 on lap 1
-    uint8_t result_status = 0;
+    // empty when the live state didn't read the value this frame (a clear have bit): never a real 0
+    std::optional<int> position; // 1-based; 0 also means unknown (the classification is re-sorting)
+    std::optional<int> lap;      // the game's counter: 0 on lap 1
+    std::optional<uint8_t> result_status;
     std::optional<int> grid;
     std::optional<uint8_t> warnings, track_limit_warnings, drive_through, stop_go;
     std::optional<float> time_penalty_s;
@@ -101,6 +102,16 @@ inline constexpr float kWetness = 0.5f;
 
 inline bool is_wet_tyre(char t) { return t == 'I' || t == 'W'; }
 
+// The season a race counts in for Time Traveller: a career season by its year, a Grand Prix by the content box
+// it loaded. The stock Grand Prix box has no known year, so it counts as no season (it would double-count the
+// stock career's). A career with no year falls back to its content box.
+inline std::string season_key(bool career, int year, std::string_view content)
+{
+    if (career && year > 0)
+        return "y" + std::to_string(year);
+    return std::string(content);
+}
+
 // A flow-state name on the way to a multiplayer session: "lobby", "online", "multiplayer" or "network"
 // anywhere, or "lan" as a whole CamelCase word (so "StatePlanetSelect" doesn't match).
 inline bool multiplayer_state_name(std::string_view name)
@@ -164,47 +175,61 @@ public:
             else if (s.hud_visible && c.racer && !c.ai_driving)
                 other_human_ = true;
             if (ctx_.teammate_vehicle && c.vehicle == *ctx_.teammate_vehicle) {
-                if (c.position > 0)
-                    mate_pos_ = c.position;
-                mate_status_ = c.result_status;
+                if (c.position && *c.position > 0)
+                    mate_pos_ = *c.position;
+                if (c.result_status && *c.result_status >= 2)
+                    mate_status_ = *c.result_status;
             }
         }
         if (!me)
             return std::nullopt;
         had_player_ = true;
 
-        // the result: the last reading wins (the game simulates the rest after the line)
-        status_ = me->result_status;
-        if (me->position > 0)
-            pos_ = me->position;
+        // the result: the last real reading wins (the game simulates the rest after the line); a frame
+        // without a reading keeps the last one
+        if (me->result_status && *me->result_status >= 2)
+            status_ = *me->result_status;
+        int pos = me->position.value_or(0);
+        if (pos > 0)
+            pos_ = pos;
         if (me->grid)
             grid_ = *me->grid;
-        warnings_ = me->warnings;
-        track_limits_ = me->track_limit_warnings;
-        drive_through_ = me->drive_through;
-        stop_go_ = me->stop_go;
-        penalty_s_ = me->time_penalty_s;
+        // penalties: unserved counts drop back to 0 once served, so anything seen counts for the race; a
+        // frame on track without the penalties group makes the race's cleanliness unknown
+        bool have_all = me->warnings && me->track_limit_warnings && me->drive_through && me->stop_go && me->time_penalty_s;
+        if (!have_all && s.hud_visible)
+            penalties_unknown_ = true;
+        if ((me->warnings && *me->warnings) || (me->track_limit_warnings && *me->track_limit_warnings) ||
+            (me->drive_through && *me->drive_through) || (me->stop_go && *me->stop_go) ||
+            (me->time_penalty_s && *me->time_penalty_s != 0.f))
+            penalised_ = true;
+        if (have_all)
+            penalties_seen_ = true;
         if (!me->team_key.empty())
             team_ = me->team_key;
 
-        // laps: a new counter value completes that lap; a lower one is a flashback
+        // laps: a new counter value completes that lap; a lower one is a flashback. A frame without a lap
+        // reading is skipped whole, so a dropped reading can't look like a flashback and a fresh crossing.
+        if (!me->lap)
+            return std::nullopt;
+        int lap_now = *me->lap;
         if (!prev_lap_) {
-            prev_lap_ = me->lap;
+            prev_lap_ = lap_now;
             return std::nullopt;
         }
-        if (me->lap != *prev_lap_) {
-            if (me->lap > *prev_lap_ && !s.replay && (!total_laps_ || me->lap <= int(*total_laps_)))
-                pending_ = me->lap;
+        if (lap_now != *prev_lap_) {
+            if (lap_now > *prev_lap_ && !s.replay && (!total_laps_ || lap_now <= int(*total_laps_)))
+                pending_ = lap_now;
             else
                 pending_.reset();
-            prev_lap_ = me->lap;
-            max_lap_ = std::max(max_lap_, me->lap);
+            prev_lap_ = lap_now;
+            max_lap_ = std::max(max_lap_, lap_now);
         }
-        if (pending_ && me->position > 0 && !s.replay) {
+        if (pending_ && pos > 0 && !s.replay) {
             int lap = *pending_;
             pending_.reset();
-            samples_[lap] = Sample{me->position, me->tyre, s.wetness};
-            if (me->position == 1 && counts_so_far() && emitted_.insert_unique(lap))
+            samples_[lap] = Sample{pos, me->tyre, s.wetness};
+            if (pos == 1 && counts_so_far() && emitted_.insert_unique(lap))
                 return LapLed{ctx_.dev, ctx_.date, ctx_.session_id, lap};
         }
         return std::nullopt;
@@ -256,8 +281,7 @@ public:
         }
         r.wet = n > 0 && (wet_tyre >= n * kWetFraction || wet_track >= n * kWetFraction);
         r.fastest_lap = fastest_ && first_player_ && *fastest_ == *first_player_;
-        bool zero = warnings_ == uint8_t(0) && track_limits_ == uint8_t(0) && drive_through_ == uint8_t(0) &&
-                    stop_go_ == uint8_t(0) && penalty_s_ && *penalty_s_ == 0.f;
+        bool zero = penalties_seen_ && !penalties_unknown_ && !penalised_;
         r.clean = zero && r.status == Finish::finished && total_laps_ && length_m() >= kMinMetres;
         if (!ctx_.teammate_vehicle)
             r.beat_teammate = '-';
@@ -348,8 +372,7 @@ private:
     std::string track_, team_;
     uint8_t status_ = 0;
     int pos_ = 0, grid_ = 0;
-    std::optional<uint8_t> warnings_, track_limits_, drive_through_, stop_go_;
-    std::optional<float> penalty_s_;
+    bool penalties_seen_ = false, penalties_unknown_ = false, penalised_ = false;
     int mate_pos_ = 0;
     uint8_t mate_status_ = 0;
     std::optional<int> prev_lap_, pending_;

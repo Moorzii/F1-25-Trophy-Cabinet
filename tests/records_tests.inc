@@ -104,3 +104,28 @@ TEST(lap_and_unlock_round_trip)
     auto unlocks = tc::load_unlocks(tc::to_line(u) + "\n");
     CHECK(unlocks.rows.size() == 1 && unlocks.skipped == 0);
 }
+
+TEST(append_after_partial_line)
+{
+    // I2: a file whose last line was cut off needs a newline before the next append
+    std::string good = tc::to_line(sample_race());
+    std::string cut = good.substr(0, good.size() / 2);
+    CHECK(tc::needs_newline(cut));
+    CHECK(!tc::needs_newline(good + "\n"));
+    CHECK(!tc::needs_newline(""));
+    std::string text = cut + (tc::needs_newline(cut) ? "\n" : "") + good + "\n";
+    auto loaded = tc::load_races(text);
+    CHECK(loaded.rows.size() == 1 && loaded.skipped == 1);
+}
+
+TEST(length_is_locale_free)
+{
+    // I5: the length is written with a '.' whatever the C locale, and read back without it
+    tc::RaceRecord r = sample_race();
+    r.length_km = 305.25f;
+    std::string line = tc::to_line(r);
+    CHECK(line.size() > 5 && (line.substr(line.size() - 5) == "305.2" || line.substr(line.size() - 5) == "305.3"));
+    auto back = tc::race_from_line(line);
+    CHECK(back && back->length_km > 305.f && back->length_km < 305.5f);
+    CHECK(!tc::race_from_line(line.substr(0, line.size() - 5) + "305,2"));
+}

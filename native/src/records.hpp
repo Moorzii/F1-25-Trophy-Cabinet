@@ -119,10 +119,15 @@ template <class T, class F> Loaded<T> load(std::string_view text, F parse)
 
 } // namespace detail
 
+// True when text ends in a cut-off line: the next append must start on a new line, or it joins the fragment.
+inline bool needs_newline(std::string_view text) { return !text.empty() && text.back() != '\n'; }
+
 inline std::string to_line(const RaceRecord &r)
 {
+    // std::to_chars ignores the C locale, so "66.7" never becomes "66,7" (which would add a field)
     char len[32];
-    std::snprintf(len, sizeof len, "%.1f", r.length_km);
+    auto res = std::to_chars(len, len + sizeof len - 1, r.length_km, std::chars_format::fixed, 1);
+    *res.ptr = 0;
     std::string s = std::to_string(r.version) + ',' + (r.dev ? 'y' : 'n') + ',' + detail::clean(r.date) + ',' +
                     char(r.mode) + ',' + detail::clean(r.career_key) + ',' + std::to_string(r.season_index) + ',' +
                     std::to_string(r.season_year) + ',' + detail::clean(r.season_key) + ',' + detail::clean(r.track) +
@@ -162,14 +167,9 @@ inline std::optional<RaceRecord> race_from_line(std::string_view line)
     r.beat_teammate = f[18][0];
     if (!detail::to_int(f[19], r.lowest_pos) || f[20].empty())
         return std::nullopt;
-    try {
-        size_t used = 0;
-        r.length_km = std::stof(std::string(f[20]), &used);
-        if (used != f[20].size())
-            return std::nullopt;
-    } catch (...) {
+    auto res = std::from_chars(f[20].data(), f[20].data() + f[20].size(), r.length_km);
+    if (res.ec != std::errc() || res.ptr != f[20].data() + f[20].size())
         return std::nullopt;
-    }
     return r;
 }
 

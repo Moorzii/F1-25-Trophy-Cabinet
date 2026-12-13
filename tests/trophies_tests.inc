@@ -301,3 +301,20 @@ TEST(verdicts_explain)
     CHECK(der::get(all, "from_the_back").verdict.find("P14") != std::string::npos);
     CHECK(der::get(all, "centurion").verdict == "1/100");
 }
+
+TEST(journeyman_counts_teams_not_seasons)
+{
+    // I3: team badge keys carry the season ("ferrari_2026"); one team across seasons is one team
+    CHECK(tc::team_family("ferrari_2026") == "ferrari");
+    CHECK(tc::team_family("red_bull_2017") == "red_bull");
+    CHECK(tc::team_family("my_team") == "my_team");
+    CHECK(tc::team_family("team_") == "team_");
+    std::vector<tc::RaceRecord> rs;
+    for (int y = 2021; y <= 2025; y++) {
+        auto r = der::win();
+        r.team = "ferrari_" + std::to_string(y);
+        rs.push_back(r);
+    }
+    CHECK(!der::unlocked(rs, "journeyman"));
+    CHECK(der::get(tc::derive(rs, {}, {}), "journeyman").count == 1);
+}

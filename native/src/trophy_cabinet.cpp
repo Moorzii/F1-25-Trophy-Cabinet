@@ -13,6 +13,7 @@
 #include <swofty/standings.hpp>
 #include <swofty/storage.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdarg>
@@ -102,6 +103,34 @@ std::string read_file(const char *path)
     std::string text;
     if (st::read(path, text) != st::Result::ok)
         text.clear();
+    return text;
+}
+
+// Files whose last line was cut off when loaded (a crash mid-append): their next append starts a new line.
+std::vector<std::string> &cut_files()
+{
+    static std::vector<std::string> files;
+    return files;
+}
+
+st::Result append_line(const std::string &path, const std::string &line)
+{
+    auto &cut = cut_files();
+    auto it = std::find(cut.begin(), cut.end(), path);
+    std::string text = (it != cut.end() ? "\n" : "") + line + "\n";
+    st::Result r = st::append(path, text);
+    if (r == st::Result::ok && it != cut.end())
+        cut.erase(it);
+    return r;
+}
+
+std::string read_checked(const char *path)
+{
+    std::string text = read_file(path);
+    if (tc::needs_newline(text)) {
+        cut_files().push_back(path);
+        tlog("%s ends in a cut-off line (skipped); the next record starts on a new line", path);
+    }
     return text;
 }
 
@@ -217,7 +246,7 @@ std::vector<std::string_view> rederive(const char *source, bool dev)
         tc::Unlock u{std::string(id), date, source, dev};
         s.unlocks.push_back(u);
         if (s.storage_ok) {
-            auto r = st::append(kTrophiesFile, tc::to_line(u) + "\n");
+            auto r = append_line(kTrophiesFile, tc::to_line(u));
             if (r != st::Result::ok)
                 tlog("saving the unlock %s failed (%s)", u.id.c_str(), st::name(r));
         }
@@ -232,9 +261,9 @@ std::vector<std::string_view> rederive(const char *source, bool dev)
 void load_history()
 {
     State &s = g();
-    auto races = tc::load_races(read_file(kRaces));
-    auto laps = tc::load_laps(read_file(kLaps));
-    auto unlocks = tc::load_unlocks(read_file(kTrophiesFile));
+    auto races = tc::load_races(read_checked(kRaces));
+    auto laps = tc::load_laps(read_checked(kLaps));
+    auto unlocks = tc::load_unlocks(read_checked(kTrophiesFile));
     s.races = std::move(races.rows);
     s.laps = std::move(laps.rows);
     s.unlocks = std::move(unlocks.rows);
@@ -335,7 +364,7 @@ void career_tick()
     std::string path = std::string(kCareerDir) + "/" + key + ".txt";
     if (key != s.career_key) {
         s.career_key = key;
-        s.career = tc::load_career(read_file(path.c_str()));
+        s.career = tc::load_career(read_checked(path.c_str()));
         s.standings_seq = ~0ull;
         tlog("career %s: %zu season start(s), %zu title(s) on file", key.c_str(), s.career.starts.size(),
              s.career.titles.size());
@@ -352,7 +381,7 @@ void career_tick()
         for (const auto &row : cons)
             start.team_order.push_back(row.team);
         s.career.starts.push_back(start);
-        auto r = st::append(path, tc::season_start_line(start) + "\n");
+        auto r = append_line(path, tc::season_start_line(start));
         tlog("career %s season %d: season-start constructors' order saved (%zu teams, %s)", key.c_str(), si,
              start.team_order.size(), st::name(r));
     }
@@ -387,7 +416,7 @@ void career_tick()
     std::vector<std::string> lines = titles.empty() ? std::vector<std::string>{"none"} : titles;
     for (const std::string &id : lines) {
         s.career.titles.emplace_back(si, id);
-        st::append(path, tc::title_line(si, id) + "\n");
+        append_line(path, tc::title_line(si, id));
         if (id != "none")
             s.facts.titles.push_back(id);
     }
@@ -419,12 +448,7 @@ tc::Context make_context(const live::Session &ls)
         if (!c.season_year)
             c.season_year = s.facts_now.career_year;
     }
-    if (c.season_year)
-        c.season_key = "y" + std::to_string(c.season_year);
-    else if (!s.facts_now.content.empty())
-        c.season_key = s.facts_now.content;
-    else
-        c.season_key = "stock";
+    c.season_key = tc::season_key(career, c.season_year, s.facts_now.content);
     c.in_room = s.facts_now.in_room;
     c.excluded_mode = s.facts_now.excluded_mode;
     c.multiplayer_route = s.multiplayer_flow;
@@ -434,16 +458,17 @@ tc::Context make_context(const live::Session &ls)
     c.date = today();
     c.session_id = epoch_ms();
 
-    // the teammate: the other racer with the player's team badge
+    // the teammate: the other racer with the player's team badge texture (as Teammate Tracker does: the
+    // texture path is set in My Team too, where the badge key is empty)
     if (ls.player >= 0) {
-        auto mine = live::team_badge(uint32_t(ls.player));
+        auto mine = live::team_badge_texture(uint32_t(ls.player));
         for (uint32_t v = 0; mine && v < live::max_cars; v++) {
             if (v == uint32_t(ls.player))
                 continue;
             auto car = live::car(v);
             if (!car || !live::is_racer(*car))
                 continue;
-            auto theirs = live::team_badge(v);
+            auto theirs = live::team_badge_texture(v);
             if (theirs && *theirs == *mine) {
                 c.teammate_vehicle = v;
                 break;
@@ -485,9 +510,13 @@ tc::SessionSnap make_snap(const live::Session &ls, bool log_flags)
         c.racer = live::is_racer(*car);
         c.player = live::is_player(*car);
         c.ai_driving = live::ai_driving(*car);
-        c.position = car->position;
-        c.lap = car->lap;
-        c.result_status = car->result_status;
+        // only what the live state read this frame: a clear have bit is unknown, never 0
+        if (live::has(*car, SWOFTY_LIVE_HAVE_CLASS)) {
+            c.position = car->position;
+            c.result_status = car->result_status;
+        }
+        if (live::has(*car, SWOFTY_LIVE_HAVE_PROGRESS))
+            c.lap = car->lap;
         if (live::has(*car, SWOFTY_LIVE_HAVE_PENALTIES)) {
             c.warnings = car->warnings;
             c.track_limit_warnings = car->track_limit_warnings;
@@ -555,7 +584,7 @@ void race_frame()
     if (auto led = s.tracker.frame(snap)) {
         s.laps.push_back(*led);
         if (s.storage_ok)
-            st::append(kLaps, tc::to_line(*led) + "\n");
+            append_line(kLaps, tc::to_line(*led));
         if (detailed_log)
             tlog("lap %d led", led->lap);
         auto fresh = rederive(("lap:" + led->session_id).c_str(), s.dev);
@@ -590,13 +619,15 @@ void settle(int64_t why)
     const tc::RaceRecord &r = std::get<tc::RaceRecord>(out);
     s.races.push_back(r);
     if (s.storage_ok) {
-        auto res = st::append(kRaces, tc::to_line(r) + "\n");
+        auto res = append_line(kRaces, tc::to_line(r));
         if (res != st::Result::ok)
             tlog("saving the race failed (%s): it counts for this session only", st::name(res));
     }
-    tlog("race counted: %c, %s, grid P%d -> P%d (status %d), led %d/%d, FL %s, wet %s, clean %s, teammate %c, %.1f km%s",
-         char(r.mode), r.track.c_str(), r.grid, r.finish_pos, int(r.status), r.laps_led, r.laps, r.fastest_lap ? "yes" : "no",
-         r.wet ? "yes" : "no", r.clean ? "yes" : "no", r.beat_teammate, r.length_km, r.dev ? " [dev]" : "");
+    tlog("race counted: %c, %s, team %s, season '%s', grid P%d -> P%d (status %d), led %d/%d, FL %s, wet %s, clean %s, "
+         "teammate %c, %.1f km%s",
+         char(r.mode), r.track.c_str(), r.team.c_str(), r.season_key.c_str(), r.grid, r.finish_pos, int(r.status),
+         r.laps_led, r.laps, r.fastest_lap ? "yes" : "no", r.wet ? "yes" : "no", r.clean ? "yes" : "no", r.beat_teammate,
+         r.length_km, r.dev ? " [dev]" : "");
     auto fresh = rederive(("race:" + r.date + ":" + r.track).c_str(), s.dev);
     if (detailed_log) {
         auto shown = tc::derive(s.races, s.laps, s.facts, s.dev);

@@ -26,6 +26,19 @@ struct Progress {
     std::string verdict; // "no (grid P14, needs P15 or lower)", "63/100", "yes"
 };
 
+// A team's family: the badge key without a trailing season year ("ferrari_2026" -> "ferrari"), so one team
+// across seasons is one team.
+inline std::string team_family(std::string_view key)
+{
+    size_t u = key.rfind('_');
+    if (u == std::string_view::npos || u + 1 >= key.size() || u == 0)
+        return std::string(key);
+    for (size_t i = u + 1; i < key.size(); i++)
+        if (key[i] < '0' || key[i] > '9')
+            return std::string(key);
+    return std::string(key.substr(0, u));
+}
+
 namespace derive_detail {
 
 inline bool is_win(const RaceRecord &r) { return r.finish_pos == 1 && r.status == Finish::finished; }
@@ -93,7 +106,7 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
         if (!r.season_key.empty())
             seasons.insert(r.season_key);
         if (!r.team.empty())
-            teams.insert(r.team);
+            teams.insert(team_family(r.team));
     }
     std::set<std::pair<std::string, int>> led;
     for (const LapLed &l : all_laps)

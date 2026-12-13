@@ -114,7 +114,8 @@ Grand Prix includes Instant Race (it runs Grand Prix sessions). Driver Career an
 - **Flashback:** lap samples are stored per lap number and overwritten when a lap is driven again, so a rewound lap is re-sampled. Values are only sampled while the HUD is visible (not during the flashback replay).
 - **Retire, DNF, DSQ, NC:** a race that counts, finished = no. It breaks Hat-trick and Iron Man, and can't earn race-result trophies.
 - **Penalties applied at the end:** the result is settled from the last reading before `session.end`, after F1 25 has simulated the rest of the race. The position at the moment you cross the line is only provisional.
-- **Season packs, track addons, classic seasons:** nothing pack-specific. Circuits are counted by the game's internal track name. Teams are counted by `live::team_badge` key (My Team counts as one team: "my_team").
+- **Season packs, track addons, classic seasons:** nothing pack-specific. Circuits are counted by the game's internal track name. Teams are counted by the family of their `live::team_badge` key, without a trailing season year ("ferrari_2026" and "ferrari_2017" are one team); My Team counts as one team, "my_team". (Amended 13 Dec after the review.)
+- **Seasons (Time Traveller):** a career season counts by its year; a Grand Prix by the content box it loaded (the events Context's content id). The stock Grand Prix box has no known year, so it doesn't count as a season: it would double-count the stock career season. (Amended 13 Dec after the review.)
 - **Data missing:** a check whose value isn't available (a clear `have` bit) settles as "unknown", and the trophy isn't awarded. The log says which value was missing.
 
 ## The 25 trophies
