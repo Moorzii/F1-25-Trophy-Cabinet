@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "moorzii.trophy-cabinet",
+  "name": "Trophy Cabinet",
+  "version": "1.0.0",
+  "author": "Moorzii",
+  "description": "Earn 25 trophies for real feats in Grand Prix, Career, My Team and Instant Race. Unlocks pop up in the game's own race HUD, and your collection lives on the main menu.",
+  "license": "MIT",
+  "repository": "https://github.com/Moorzii/F1-25-Trophy-Cabinet",
+  "icon": "icon.png",
+  "category": "utility",
+  "kind": [
+    "native"
+  ],
+  "compat": {
+    "game": "f1_25",
+    "launcher": ">=1.10.109",
+    "platforms": [
+      "steam"
+    ]
+  },
+  "requires": [
+    {
+      "id": "swofty.core",
+      "version": ">=0.2.15"
+    }
+  ],
+  "experimental_features": [
+    "telemetry"
+  ],
+  "options": [
+    {
+      "id": "notifications",
+      "type": "toggle",
+      "label": "Notifications",
+      "description": "Announce new trophies: a race notification on track, and a popup on the results screen.",
+      "default": true,
+      "binds": "native"
+    },
+    {
+      "id": "min_length",
+      "type": "choice",
+      "label": "Minimum race length",
+      "description": "Which races count. 25% or longer stops 1-lap races handing out trophies.",
+      "default": "quarter",
+      "values": [
+        {
+          "value": "quarter",
+          "label": "25% or longer"
+        },
+        {
+          "value": "any",
+          "label": "Any length"
+        }
+      ],
+      "binds": "native"
+    },
+    {
+      "id": "detailed_log",
+      "type": "toggle",
+      "label": "Detailed log",
+      "description": "Log every trophy's verdict after each race, for bug reports.",
+      "default": false,
+      "binds": "native"
+    }
+  ],
+  "operations": {
+    "native": [
+      {
+        "dll": "native/trophy_cabinet.dll",
+        "early": false
+      }
+    ]
+  }
+}
