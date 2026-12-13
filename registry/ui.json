@@ -1,0 +1,19 @@
+{
+  "ui.screen": {
+    "trophy_cabinet": { "file": "ui/trophy_cabinet.ui", "flow": "flow_options", "anchor": "settings_container" }
+  },
+  "ui.route": {
+    "open_trophy_cabinet": {
+      "file": "routes_frontend_general.uir",
+      "clone_of": "mail_container",
+      "opens": "moorzii.trophy-cabinet/trophy_cabinet"
+    }
+  },
+  "ui.tile": {
+    "trophy_cabinet_tile": {
+      "place": "home",
+      "title": { "literal": "TROPHY CABINET" },
+      "route": "moorzii.trophy-cabinet/open_trophy_cabinet"
+    }
+  }
+}

@@ -22,3 +22,10 @@
 ## Ideas for later
 
 - 1.x: a badge grid screen with icons, modelled on Customisation → Badges.
+
+## The screen (13 Dec)
+
+- Built from Silly Season's generated ADDON SETTINGS page (31 rows) out of `D:\Swofty\cache\overlay\Default\077334178457ee45\swofty\ui\swofty_addon_48.ui`, cut to 25 rows (`tools/screen/`). Row labels and focus help are fixed text; values, the title and the about text are `#view_model_data.hud_tc_*` leaves.
+- The launcher's checks: 0 screen problems, 0 hard findings, 2 warnings (`watchdog.stop` from `Action`, which every generated settings page has). The first build had `allowVMBinding` on and failed `check::screens` ("the page would stay blank and Back would not work"): it's off now, as on stock screens with no view model.
+- Back goes to the screen's anchor, `settings_container` (the game's Settings), not the main menu: to check in test 1.
+- The middle dot (U+00B7) in "UNLOCKED · 12 DEC 2026" and the em dash in the popup: check they render (test 1 and 2).
