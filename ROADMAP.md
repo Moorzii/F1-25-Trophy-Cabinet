@@ -29,3 +29,11 @@
 - The launcher's checks: 0 screen problems, 0 hard findings, 2 warnings (`watchdog.stop` from `Action`, which every generated settings page has). The first build had `allowVMBinding` on and failed `check::screens` ("the page would stay blank and Back would not work"): it's off now, as on stock screens with no view model.
 - Back goes to the screen's anchor, `settings_container` (the game's Settings), not the main menu: to check in test 1.
 - The middle dot (U+00B7) in "UNLOCKED · 12 DEC 2026" and the em dash in the popup: check they render (test 1 and 2).
+
+## Test 1 (13 Dec): the tile shows, the screen doesn't open
+
+- The TROPHY CABINET tile appears on the main menu in the stock style. The screen registered and built (`root 'trophy_cabinet' built with result 0x0`).
+- Pressing the tile fires `open_trophy_cabinet`, and nothing opens. The built `routes_frontend_general.uir` (extracted from the profile's `persistent.erp`) shows why: the build cloned a separate route group `open_trophy_cabinet`, but a home tile fires its route in `fe_home`'s group, and `fe_home` has no such route. Only ADDON SETTINGS gets one (`mod_menu`: close fe_home, Migrate options_flow, open swofty_settings). Swofty's documented ui.screen + ui.route + ui.tile recipe can't open a screen from the main menu on launcher 1.11.9.
+- Launcher fix written (branch `fix-home-tile-routes` in the swoftylauncher clone; patch `0001-fix-ui-open-a-ui.route-screen-from-its-home-tile.patch`): `clone_route_groups` also adds an fe_home route named after the record, built like mod_menu, and gives the screen ADDON SETTINGS' Back (to the main menu). New test plus all 2757 swofty-core lib tests pass; cargo fmt clean.
+- Plan: race testing goes on now. If the fix isn't merged when everything else is tested, 1.0 ships the collection as the game's popup from an ADDON SETTINGS row, and the screen comes in 1.1.
+- Live state: on for Steam 26566308 (`[live] on`); `live::available()` reads false at load only because no session is up (tc2 says "waiting for a session").
