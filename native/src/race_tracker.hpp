@@ -362,7 +362,7 @@ private:
     }
 
     Context ctx_;
-    bool begun_ = false, restarted_ = false, type_seen_ = false, time_trial_ = false, player_changed_ = false;
+    bool begun_ = false, restarted_ = false, time_trial_ = false, player_changed_ = false;
     bool other_human_ = false, had_player_ = false;
     uint32_t type_ = 0;
     std::optional<uint32_t> first_player_, total_laps_, fastest_;
