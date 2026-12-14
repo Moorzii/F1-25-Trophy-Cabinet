@@ -2,6 +2,7 @@
 // that keeps each season's starting constructors' order and the titles already counted.
 #pragma once
 #include "records.hpp"
+#include "trophies.hpp"
 
 #include <optional>
 #include <set>
@@ -29,6 +30,7 @@ struct TitleCheck {
 struct CareerFile {
     std::vector<SeasonStart> starts;
     std::vector<std::pair<int, std::string>> titles; // season index, trophy id
+    std::vector<std::pair<int, int>> years;          // season index, year, from title lines that carry one
     size_t skipped = 0;
     const SeasonStart *start_for(int season) const
     {
@@ -115,9 +117,13 @@ inline std::optional<SeasonStart> season_start_from_line(std::string_view line)
     return s;
 }
 
-inline std::string title_line(int season_index, std::string_view id)
+// "title,<season>,<id>[,<year>]": lines from before the season tiles have no year.
+inline std::string title_line(int season_index, std::string_view id, int year = 0)
 {
-    return "title," + std::to_string(season_index) + "," + detail::clean(id);
+    std::string s = "title," + std::to_string(season_index) + "," + detail::clean(id);
+    if (year > 0)
+        s += "," + std::to_string(year);
+    return s;
 }
 
 inline CareerFile load_career(std::string_view text)
@@ -130,13 +136,39 @@ inline CareerFile load_career(std::string_view text)
             continue;
         }
         auto parts = detail::split(l);
-        int season = 0;
-        if (parts.size() == 3 && parts[0] == "title" && detail::to_int(parts[1], season) && !parts[2].empty())
-            f.titles.emplace_back(season, std::string(parts[2]));
-        else
+        int season = 0, year = 0;
+        bool ok = (parts.size() == 3 || parts.size() == 4) && parts[0] == "title" && detail::to_int(parts[1], season) &&
+                  !parts[2].empty() && (parts.size() == 3 || (detail::to_int(parts[3], year) && year > 0));
+        if (!ok) {
             f.skipped++;
+            continue;
+        }
+        f.titles.emplace_back(season, std::string(parts[2]));
+        if (year > 0)
+            f.years.emplace_back(season, year);
     }
     return f;
+}
+
+// The career's drivers' titles with their years: the year a title line carries, else the year of that
+// season's races, else 0.
+inline std::vector<CareerFacts::DriverTitle> driver_titles(std::string_view career_key, const CareerFile &f,
+                                                           std::span<const RaceRecord> races)
+{
+    std::vector<CareerFacts::DriverTitle> out;
+    for (const auto &[season, id] : f.titles) {
+        if (id != "world_champion")
+            continue;
+        int year = 0;
+        for (const auto &[s, y] : f.years)
+            if (s == season)
+                year = y;
+        for (const RaceRecord &r : races)
+            if (!year && r.career_key == career_key && r.season_index == season && r.season_year > 0)
+                year = r.season_year;
+        out.push_back({std::string(career_key), season, year});
+    }
+    return out;
 }
 
 } // namespace tc

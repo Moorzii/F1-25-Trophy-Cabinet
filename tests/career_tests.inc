@@ -107,3 +107,28 @@ TEST(season_start_round_trip)
           f.titles[0].second == "world_champion" && f.skipped == 1);
     CHECK(f.start_for(2) && !f.start_for(3));
 }
+
+// Redesign Task 5: the years of a career's drivers' titles.
+TEST(load_career_collects_driver_title_years)
+{
+    std::string text = "start,0,1;2;3\n"
+                       "title,0,world_champion,2025\n"
+                       "title,0,giant_killer,2025\n"
+                       "title,1,world_champion\n"       // an older line, without the year
+                       "title,2,constructors_champion,2027\n";
+    tc::CareerFile f = tc::load_career(text);
+    CHECK(f.skipped == 0 && f.titles.size() == 4);
+    tc::RaceRecord r;
+    r.career_key = "c1";
+    r.season_index = 1;
+    r.season_year = 2026;
+    std::vector<tc::RaceRecord> races{r};
+    auto t = tc::driver_titles("c1", f, races);
+    CHECK(t.size() == 2);
+    if (t.size() == 2) {
+        CHECK(t[0].career_key == "c1" && t[0].season_index == 0 && t[0].year == 2025);
+        CHECK(t[1].season_index == 1 && t[1].year == 2026); // the year from that season's races
+    }
+    CHECK(tc::title_line(3, "world_champion", 2028) == "title,3,world_champion,2028");
+    CHECK(tc::title_line(3, "world_champion") == "title,3,world_champion");
+}

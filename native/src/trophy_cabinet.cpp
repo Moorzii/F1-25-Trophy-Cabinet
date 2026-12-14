@@ -144,12 +144,12 @@ struct Screen {
     hud::Leaves L{"view_model_data.hud_tc_"};
     hud::TextLeaf title = L.text("title");
     hud::TextLeaf about = L.text("about");
-    std::array<hud::TextLeaf, 25> values = make_values();
+    std::array<hud::TextLeaf, tc::kTrophyCount> values = make_values();
 
-    std::array<hud::TextLeaf, 25> make_values()
+    std::array<hud::TextLeaf, tc::kTrophyCount> make_values()
     {
-        std::array<hud::TextLeaf, 25> v{};
-        for (int i = 0; i < 25; i++) {
+        std::array<hud::TextLeaf, tc::kTrophyCount> v{};
+        for (int i = 0; i < int(tc::kTrophyCount); i++) {
             char key[16];
             std::snprintf(key, sizeof key, "r%02d_value", i);
             v[i] = L.text(key, 64);
@@ -178,7 +178,7 @@ struct State {
     std::vector<tc::LapLed> laps;
     std::vector<tc::Unlock> unlocks;
     tc::CareerFacts facts;
-    std::array<tc::Progress, 25> progress{};
+    std::array<tc::Progress, tc::kTrophyCount> progress{};
 
     // this session
     bool session_open = false, begun = false;

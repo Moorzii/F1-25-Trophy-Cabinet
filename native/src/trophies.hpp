@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <cctype>
 #include <set>
 #include <span>
@@ -17,6 +18,12 @@ namespace tc {
 
 struct CareerFacts {
     std::vector<std::string> titles; // "world_champion", "giant_killer", "constructors_champion"
+    struct DriverTitle {
+        std::string career_key;
+        int season_index = 0;
+        int year = 0; // 0: unknown
+    };
+    std::vector<DriverTitle> driver_titles; // every drivers' title, for Back to Back and the gold season tiles
 };
 
 struct Progress {
@@ -67,7 +74,7 @@ inline std::string yes_no(bool yes, const std::string &why_not) { return yes ? "
 
 } // namespace derive_detail
 
-inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, std::span<const LapLed> all_laps,
+inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all_races, std::span<const LapLed> all_laps,
                                        const CareerFacts &facts, bool include_dev = false)
 {
     using namespace derive_detail;
@@ -78,6 +85,7 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
 
     int wins = 0, finishes = 0, podiums = 0, fastest = 0, beat = 0, best_grid_win = 0, best_charge = 0, worst_win = 0;
     bool wet_win = false, slam = false, lights = false, clean = false, monaco = false;
+    bool survivor = false, last_lap = false, rookie = false;
     std::set<std::string> tracks, seasons, teams;
     for (const RaceRecord &r : rs) {
         if (finished(r))
@@ -92,6 +100,8 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
             clean = true;
         if (finished(r) && r.grid > 0)
             best_charge = std::max(best_charge, r.grid - r.finish_pos);
+        if (finished(r) && r.others_out >= 5)
+            survivor = true;
         if (!is_win(r))
             continue;
         wins++;
@@ -101,6 +111,8 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
         lights |= every_lap_led(r);
         slam |= every_lap_led(r) && r.grid == 1 && r.fastest_lap;
         monaco |= lower(r.track) == "monaco";
+        last_lap |= r.p_penultimate >= 2;
+        rookie |= r.mode != Mode::gp && !r.career_key.empty() && r.season_index == 0;
         if (!r.track.empty())
             tracks.insert(r.track);
         if (!r.season_key.empty())
@@ -116,8 +128,12 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
     auto has_title = [&](std::string_view id) {
         return std::find(facts.titles.begin(), facts.titles.end(), id) != facts.titles.end();
     };
+    bool back_to_back = false;
+    for (const auto &a : facts.driver_titles)
+        for (const auto &b : facts.driver_titles)
+            back_to_back |= a.career_key == b.career_key && b.season_index == a.season_index + 1;
 
-    std::array<Progress, 25> out{};
+    std::array<Progress, kTrophyCount> out{};
     for (size_t i = 0; i < kTrophies.size(); i++) {
         const Trophy &t = kTrophies[i];
         Progress &p = out[i];
@@ -136,7 +152,7 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
         std::string_view id = t.id;
         if (id == "maiden_win")
             flag(wins > 0, "no win yet");
-        else if (id == "double_digits")
+        else if (id == "double_digits" || id == "half_century")
             counter(wins);
         else if (id == "hat_trick")
             flag(win_run >= 3, "best run of wins " + std::to_string(win_run));
@@ -172,6 +188,14 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
             counter(int(led.size()));
         else if (id == "charge")
             flag(best_charge >= 10, "best gain " + std::to_string(best_charge) + " places");
+        else if (id == "survivor")
+            flag(survivor, "no finish with five or more rivals out");
+        else if (id == "last_lap_hero")
+            flag(last_lap, "no win from P2 or lower with one lap to go");
+        else if (id == "rookie_sensation")
+            flag(rookie, "no win in a career's first season");
+        else if (id == "back_to_back")
+            flag(back_to_back, "no drivers' titles in consecutive seasons");
         else if (id == "teammate_destroyer")
             counter(beat);
         else if (id == "journeyman")
@@ -185,13 +209,14 @@ inline std::array<Progress, 25> derive(std::span<const RaceRecord> all_races, st
         others += out[i].unlocked;
     Progress &hof = out.back();
     hof.count = others;
-    hof.target = 24;
-    hof.unlocked = others == 24;
-    hof.verdict = std::to_string(others) + "/24";
+    constexpr int kOthers = int(kTrophyCount) - 1;
+    hof.target = kOthers;
+    hof.unlocked = others == kOthers;
+    hof.verdict = std::to_string(others) + "/" + std::to_string(kOthers);
     return out;
 }
 
-inline std::vector<std::string_view> newly_unlocked(const std::array<Progress, 25> &now, std::span<const Unlock> known,
+inline std::vector<std::string_view> newly_unlocked(const std::array<Progress, kTrophyCount> &now, std::span<const Unlock> known,
                                                     bool dev = false)
 {
     std::vector<std::string_view> fresh;
@@ -204,6 +229,64 @@ inline std::vector<std::string_view> newly_unlocked(const std::array<Progress, 2
             fresh.push_back(p.id);
     }
     return fresh;
+}
+
+// ---- season tiles -----------------------------------------------------------------------------------------
+
+struct SeasonTile {
+    int year = 0;
+    bool won = false;   // a race win in that season
+    bool title = false; // a drivers' title in that season
+};
+
+// One tile per season: every installed year, plus any year a record or a title carries (a season that was won
+// stays, even once its pack is gone). Unique, newest first. Season tiles don't count towards Hall of Fame.
+inline std::vector<SeasonTile> season_tiles(std::span<const RaceRecord> races, const CareerFacts &facts,
+                                            std::span<const int> installed_years, bool include_dev = false)
+{
+    std::set<int, std::greater<int>> years, won, titled;
+    for (int y : installed_years)
+        if (y > 0)
+            years.insert(y);
+    for (const RaceRecord &r : races) {
+        if ((r.dev && !include_dev) || r.season_year <= 0)
+            continue;
+        if (derive_detail::is_win(r)) {
+            years.insert(r.season_year);
+            won.insert(r.season_year);
+        }
+    }
+    for (const auto &t : facts.driver_titles)
+        if (t.year > 0) {
+            years.insert(t.year);
+            titled.insert(t.year);
+        }
+    std::vector<SeasonTile> out;
+    for (int y : years)
+        out.push_back({y, won.count(y) > 0 || titled.count(y) > 0, titled.count(y) > 0});
+    return out;
+}
+
+inline constexpr size_t kSeasonSlots = 24;
+
+struct SeasonSlots {
+    std::array<std::optional<SeasonTile>, kSeasonSlots> slots{};
+    int more = 0;  // seasons past the slots
+    int won = 0;   // seasons won, all of them
+    int total = 0; // seasons, all of them
+};
+
+inline SeasonSlots slots_for(std::span<const SeasonTile> tiles)
+{
+    SeasonSlots s;
+    s.total = int(tiles.size());
+    for (size_t i = 0; i < tiles.size(); i++) {
+        s.won += tiles[i].won;
+        if (i < kSeasonSlots)
+            s.slots[i] = tiles[i];
+    }
+    s.more = std::max(0, s.total - int(kSeasonSlots));
+    return s;
 }
 
 } // namespace tc

@@ -41,7 +41,7 @@ TEST(popup_cap)
     for (const tc::Trophy &t : tc::kTrophies)
         all.push_back(t.id);
     auto [title, body] = tc::popup_text(all);
-    CHECK(title == "25 TROPHIES UNLOCKED");
+    CHECK(title == "30 TROPHIES UNLOCKED");
     CHECK(body.size() <= 4000);
     CHECK(body.back() == '.');
     std::string body2 = tc::popup_body_capped(all, 120); // a tiny cap keeps whole lines only

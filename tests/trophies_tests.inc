@@ -22,7 +22,7 @@ inline tc::RaceRecord race(int finish, int grid = 3, tc::Finish st = tc::Finish:
 
 inline tc::RaceRecord win(int grid = 3) { return race(1, grid); }
 
-inline const tc::Progress &get(const std::array<tc::Progress, 25> &all, std::string_view id)
+inline const tc::Progress &get(const std::array<tc::Progress, tc::kTrophyCount> &all, std::string_view id)
 {
     for (const tc::Progress &p : all)
         if (p.id == id)
@@ -226,24 +226,29 @@ TEST(career_facts_unlock_titles)
     CHECK(!der::get(all, "giant_killer").unlocked);
 }
 
-TEST(hall_of_fame_needs_all_24)
+TEST(hall_of_fame_needs_29)
 {
     // build a history that unlocks everything but one trophy, then the last one
     std::vector<tc::RaceRecord> rs;
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < 50; i++) {
         auto r = der::win(1);
-        r.track = i == 0 ? "monaco" : "track" + std::to_string(i);
+        r.track = i == 0 ? "monaco" : "track" + std::to_string(i % 24);
         r.season_key = "s" + std::to_string(i % 5);
         r.team = "t" + std::to_string(i % 5);
+        r.mode = tc::Mode::driver;
+        r.career_key = "c1";
+        r.season_index = i % 3;
         r.fastest_lap = true;
         r.laps_led = r.laps;
         r.wet = true;
         r.clean = true;
         r.beat_teammate = 'y';
         r.lowest_pos = 10;
+        r.p_penultimate = i == 1 ? 2 : 1;
+        r.others_out = i == 2 ? 5 : 0;
         rs.push_back(r);
     }
-    for (int i = 0; i < 75; i++)
+    for (int i = 0; i < 50; i++)
         rs.push_back(der::race(3, 15)); // centurion, podiums, charge: P15 -> P3
     rs.push_back(der::win(15));         // from the back
     std::vector<tc::LapLed> laps;
@@ -251,9 +256,10 @@ TEST(hall_of_fame_needs_all_24)
         laps.push_back({false, "2026-12-13", "s", i});
     tc::CareerFacts f;
     f.titles = {"world_champion", "constructors_champion"};
+    f.driver_titles = {{"c1", 0, 2025}, {"c1", 1, 2026}};
     auto almost = tc::derive(rs, laps, f);
     CHECK(!der::get(almost, "hall_of_fame").unlocked && !der::get(almost, "giant_killer").unlocked);
-    CHECK(der::get(almost, "hall_of_fame").count == 23);
+    CHECK(der::get(almost, "hall_of_fame").count == 28 && der::get(almost, "hall_of_fame").target == 29);
     f.titles.push_back("giant_killer");
     CHECK(der::get(tc::derive(rs, laps, f), "hall_of_fame").unlocked);
 }
@@ -317,4 +323,179 @@ TEST(journeyman_counts_teams_not_seasons)
     }
     CHECK(!der::unlocked(rs, "journeyman"));
     CHECK(der::get(tc::derive(rs, {}, {}), "journeyman").count == 1);
+}
+
+// Redesign Task 5: five new trophies and the season tiles.
+namespace der {
+inline tc::RaceRecord career_win(int season_index, std::string key = "c1")
+{
+    auto r = win();
+    r.mode = tc::Mode::driver;
+    r.career_key = key;
+    r.season_index = season_index;
+    return r;
+}
+} // namespace der
+
+TEST(half_century_at_50_wins)
+{
+    CHECK(der::unlocked(der::times(50, der::win()), "half_century"));
+    CHECK(!der::unlocked(der::times(49, der::win()), "half_century"));
+    CHECK(der::get(tc::derive(der::times(49, der::win()), {}, {}), "half_century").verdict == "49/50");
+}
+
+TEST(last_lap_hero_needs_p2_or_lower_before_last_lap)
+{
+    auto r = der::win();
+    r.p_penultimate = 2;
+    CHECK(der::unlocked({r}, "last_lap_hero"));
+    r.p_penultimate = 1;
+    CHECK(!der::unlocked({r}, "last_lap_hero"));
+    r.p_penultimate = 0; // unknown: a 1-lap race, or a version 1 record
+    CHECK(!der::unlocked({r}, "last_lap_hero"));
+    auto second = der::race(2);
+    second.p_penultimate = 5;
+    CHECK(!der::unlocked({second}, "last_lap_hero"));
+}
+
+TEST(survivor_needs_five_others_out_and_a_finish)
+{
+    auto r = der::race(8);
+    r.others_out = 5;
+    CHECK(der::unlocked({r}, "survivor"));
+    r.others_out = 4;
+    CHECK(!der::unlocked({r}, "survivor"));
+    r.others_out = -1;
+    CHECK(!der::unlocked({r}, "survivor"));
+    auto dnf = der::race(15, 3, tc::Finish::dnf);
+    dnf.others_out = 6;
+    CHECK(!der::unlocked({dnf}, "survivor"));
+}
+
+TEST(rookie_sensation_first_season_win)
+{
+    CHECK(der::unlocked({der::career_win(0)}, "rookie_sensation"));
+    CHECK(!der::unlocked({der::career_win(1)}, "rookie_sensation"));
+    auto gp = der::win();
+    gp.season_index = 0; // a Grand Prix is never a career's first season
+    CHECK(!der::unlocked({gp}, "rookie_sensation"));
+    auto second = der::career_win(0);
+    second.finish_pos = 2;
+    CHECK(!der::unlocked({second}, "rookie_sensation"));
+}
+
+TEST(back_to_back_consecutive_titles_same_career)
+{
+    auto with = [](std::vector<tc::CareerFacts::DriverTitle> t) {
+        tc::CareerFacts f;
+        f.driver_titles = std::move(t);
+        return der::get(tc::derive(std::vector<tc::RaceRecord>{}, {}, f), "back_to_back").unlocked;
+    };
+    CHECK(with({{"c1", 0, 2025}, {"c1", 1, 2026}}));
+    CHECK(with({{"c1", 3, 0}, {"c1", 2, 0}}));
+    CHECK(!with({{"c1", 0, 2025}, {"c1", 2, 2027}}));
+    CHECK(!with({{"c1", 0, 2025}, {"c2", 1, 2026}}));
+    CHECK(!with({{"c1", 0, 2025}}));
+}
+
+TEST(catalogue_has_30_unique_ids_and_old_order_kept)
+{
+    CHECK(tc::kTrophies.size() == 30);
+    std::set<std::string_view> ids;
+    for (const tc::Trophy &t : tc::kTrophies)
+        ids.insert(t.id);
+    CHECK(ids.size() == 30);
+    const char *old[] = {"maiden_win", "double_digits", "hat_trick", "from_the_back", "phoenix", "rain_master",
+                         "grand_slam", "lights_to_flag", "clean_sheet", "purple_patch", "monaco_crown", "globetrotter",
+                         "grand_tour", "time_traveller", "centurion", "podium_collector", "iron_man",
+                         "leader_of_the_pack", "charge", "teammate_destroyer", "journeyman", "world_champion",
+                         "giant_killer", "constructors_champion", "hall_of_fame"};
+    size_t at = 0;
+    for (const tc::Trophy &t : tc::kTrophies)
+        if (at < 25 && t.id == old[at])
+            at++;
+    CHECK(at == 25);
+    CHECK(tc::kTrophies.back().id == "hall_of_fame");
+    CHECK(tc::find_trophy("half_century")->target == 50);
+    CHECK(tc::find_trophy("half_century")->tier == tc::Tier::gold);
+    CHECK(tc::find_trophy("last_lap_hero")->tier == tc::Tier::silver);
+    CHECK(tc::find_trophy("survivor")->tier == tc::Tier::bronze);
+    CHECK(tc::find_trophy("maiden_win")->tier == tc::Tier::bronze);
+    CHECK(tc::find_trophy("hall_of_fame")->tier == tc::Tier::gold);
+    CHECK(tc::find_trophy("back_to_back")->description == "Win the drivers' title in consecutive seasons.");
+    int gold = 0, silver = 0;
+    for (const tc::Trophy &t : tc::kTrophies)
+        gold += t.tier == tc::Tier::gold, silver += t.tier == tc::Tier::silver;
+    CHECK(gold == 7 && silver == 12);
+}
+
+TEST(season_tiles_lit_on_win_gold_on_title)
+{
+    auto w = der::career_win(0);
+    w.season_year = 2008;
+    w.season_key = "y2008";
+    auto lose = der::race(4);
+    lose.season_year = 2012;
+    tc::CareerFacts f;
+    f.driver_titles = {{"c1", 0, 2008}};
+    int installed[] = {2025, 2012, 2008};
+    auto tiles = tc::season_tiles(std::vector<tc::RaceRecord>{w, lose}, f, installed);
+    CHECK(tiles.size() == 3);
+    if (tiles.size() == 3) {
+        CHECK(tiles[0].year == 2025 && !tiles[0].won && !tiles[0].title);
+        CHECK(tiles[1].year == 2012 && !tiles[1].won);
+        CHECK(tiles[2].year == 2008 && tiles[2].won && tiles[2].title);
+    }
+}
+
+TEST(season_tiles_include_installed_years_without_races)
+{
+    int installed[] = {2017, 2026};
+    auto w = der::win();
+    w.season_year = 2010; // a season no longer installed still shows: it was won
+    auto tiles = tc::season_tiles(std::vector<tc::RaceRecord>{w}, {}, installed);
+    CHECK(tiles.size() == 3 && tiles[0].year == 2026 && tiles[1].year == 2017 && tiles[2].year == 2010 && tiles[2].won);
+}
+
+TEST(season_slots_cap_at_24_newest_first)
+{
+    std::vector<int> years;
+    for (int y = 2000; y <= 2026; y++)
+        years.push_back(y);
+    auto w = der::win();
+    w.season_year = 2001; // won, but past the 24 newest
+    auto tiles = tc::season_tiles(std::vector<tc::RaceRecord>{w}, {}, years);
+    auto sl = tc::slots_for(tiles);
+    CHECK(sl.total == 27 && sl.more == 3 && sl.won == 1);
+    CHECK(sl.slots[0] && sl.slots[0]->year == 2026);
+    CHECK(sl.slots[23] && sl.slots[23]->year == 2003);
+
+    int few[] = {2025, 2026};
+    auto small = tc::slots_for(tc::season_tiles(std::vector<tc::RaceRecord>{}, {}, few));
+    CHECK(small.total == 2 && small.more == 0 && small.slots[1] && !small.slots[2]);
+}
+
+TEST(dev_records_excluded_from_season_tiles)
+{
+    auto w = der::win();
+    w.season_year = 2025;
+    w.dev = true;
+    int installed[] = {2025};
+    auto tiles = tc::season_tiles(std::vector<tc::RaceRecord>{w}, {}, installed);
+    CHECK(tiles.size() == 1 && !tiles[0].won);
+    CHECK(tc::season_tiles(std::vector<tc::RaceRecord>{w}, {}, installed, true)[0].won);
+}
+
+TEST(time_traveller_counts_years_across_modes)
+{
+    std::vector<tc::RaceRecord> rs;
+    for (int y : {2008, 2012, 2017, 2025}) {
+        auto r = der::win();
+        r.season_key = "y" + std::to_string(y);
+        rs.push_back(r);
+    }
+    auto c = der::career_win(0);
+    c.season_key = "y2008"; // same season in a career: still one season
+    rs.push_back(c);
+    CHECK(der::get(tc::derive(rs, {}, {}), "time_traveller").count == 4);
 }
