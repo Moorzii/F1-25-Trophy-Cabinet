@@ -4,6 +4,8 @@
 // goes to the results popup instead (drain). Also: the result correction at session end.
 #pragma once
 #include "catalogue.hpp"
+#include "final_gate.hpp"
+#include "race_tracker.hpp"
 #include "trophies.hpp"
 
 #include <algorithm>
@@ -89,6 +91,30 @@ inline Revision revise(const std::array<Progress, kTrophyCount> &at_final, const
             r.added.push_back(at_end[i].id);
     }
     return r;
+}
+
+// The card draws over the race HUD or the celebration cutscene after the flag, never over a menu, the pause menu
+// or a replay (the live state's hud_hidden_by bits: 1 menu, 2 cutscene, 4 replay, 16 paused).
+inline bool card_may_draw(bool hud_visible, uint8_t hidden_by)
+{
+    if (hidden_by & (1 | 4 | 16))
+        return false;
+    return hud_visible || (hidden_by & 2);
+}
+
+// The gate's input from a frame: every racer, with its status and position. A racer whose status wasn't read
+// this frame makes the whole frame unusable (none). An unread position is 0 (the classification re-sorting).
+inline std::optional<std::vector<GateCar>> gate_cars(const SessionSnap &s)
+{
+    std::vector<GateCar> out;
+    for (const CarSnap &c : s.cars) {
+        if (!c.racer)
+            continue;
+        if (!c.result_status)
+            return std::nullopt;
+        out.push_back({c.position.value_or(0), int(*c.result_status), s.player >= 0 && c.vehicle == uint32_t(s.player)});
+    }
+    return out;
 }
 
 } // namespace tc

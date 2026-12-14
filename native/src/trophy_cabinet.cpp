@@ -1,17 +1,24 @@
 // Trophy Cabinet: a Swofty Launcher addon for F1 25.
 // Offline achievements. Every game value comes from the Swofty std library (live state, career, standings,
 // storage, events); the addon resolves no bindings, registers no mixins and reads no memory itself. What it
-// shows goes through the game's own UI: the race HUD notification, the game's popup, and a settings-page
-// screen (ui/trophy_cabinet.ui) whose values it writes as view-model leaves.
+// shows goes through Swofty's OSD and UI systems: the unlock card (a hud.slot drawn with swofty/overlay.hpp), the
+// race HUD notification, the game's popup, and the cabinet screen (ui/trophy_cabinet.ui) whose values it writes as
+// view-model leaves.
 #include <swofty/career.hpp>
 #include <swofty/events.hpp>
+#include <swofty/game_assets.hpp>
 #include <swofty/hud.hpp>
+#include <swofty/hud_slot.hpp>
 #include <swofty/hud_leaves.hpp>
 #include <swofty/live.hpp>
 #include <swofty/mixin.hpp>
+#include <swofty/overlay.hpp>
 #include <swofty/popup.hpp>
 #include <swofty/standings.hpp>
 #include <swofty/storage.hpp>
+#if __has_include(<swofty/record.hpp>)
+#include <swofty/systems/content.hpp>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -19,13 +26,18 @@
 #include <cstdarg>
 #include <cstdio>
 #include <ctime>
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "card_draw.hpp"
+#include "card_queue.hpp"
 #include "career_logic.hpp"
 #include "catalogue.hpp"
+#include "final_gate.hpp"
+#include "font_file.hpp"
 #include "present.hpp"
 #include "race_tracker.hpp"
 #include "records.hpp"
@@ -35,6 +47,9 @@ namespace live = swofty::live;
 namespace hud = swofty::hud;
 namespace st = swofty::storage;
 namespace ev = swofty::events;
+namespace ov = swofty::overlay;
+namespace hs = swofty::hud_slot;
+namespace ga = swofty::game_assets;
 
 SWOFTY_SETTING(bool, notifications, true);
 SWOFTY_SETTING(std::string_view, min_length, "quarter"); // "quarter" (25% or longer) or "any"
@@ -43,7 +58,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc5";
+constexpr const char *kVersion = "v1.0.0-tc6";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -60,6 +75,9 @@ constexpr double kSampleEvery = 0.1;  // seconds between race samples
 constexpr double kCareerEvery = 1.0;  // seconds between career checks
 constexpr double kBeginWait = 3.0;    // a session with no player after this long begins anyway (split screen)
 constexpr double kStateEvery = 10.0;  // test builds: a state line
+constexpr int kStockYear = 2025;      // the base game's own season (its stock Grand Prix box)
+constexpr hs::Slot kCardSlot{"card", "Trophy card", tc::kSlotX, tc::kSlotY, tc::kSlotW, tc::kSlotH,
+                             hs::Anchor::bottom_right};
 
 void tlog(const char *fmt, ...)
 {
@@ -165,8 +183,24 @@ struct SessionFacts {
     bool excluded_mode = false;
     std::string mode;
     std::string content;
+    std::string setup_mode;
+    std::optional<int> package_season; // the content package's season, when an addon box is loaded
     int career_year = 0;
 };
+
+// What the paint thread draws: a copy of the card on screen now, made on the frame thread.
+struct CardPaint {
+    bool have = false;
+    std::string id, name, line, icon;
+    bool icon_ok = false;
+    tc::Tier tier = tc::Tier::bronze;
+    float slide = 0;
+    std::chrono::steady_clock::time_point stamp{};
+};
+
+std::mutex g_paint_mu;
+CardPaint g_paint;
+std::atomic<bool> g_bold_ok{false}, g_reg_ok{false};
 
 struct State {
     std::recursive_mutex mu;
@@ -179,6 +213,7 @@ struct State {
     std::vector<tc::Unlock> unlocks;
     tc::CareerFacts facts;
     std::array<tc::Progress, tc::kTrophyCount> progress{};
+    std::vector<int> installed_years;
 
     // this session
     bool session_open = false, begun = false;
@@ -188,6 +223,13 @@ struct State {
     std::vector<std::string> flow_names; // flow states seen since the last session unload
     bool multiplayer_flow = false;
     std::vector<std::string_view> pending_popup;
+    tc::FinalGate gate;
+    tc::CardQueue cards;
+    bool settled_final = false;  // this race was settled at its final result
+    size_t final_race = 0;       // its index in races
+    std::array<tc::Progress, tc::kTrophyCount> at_final{};
+    std::vector<std::string> icons_loaded;
+    bool fonts_tried = false;
     uint32_t last_generation = ~0u;
     bool dev = false;
 
@@ -216,6 +258,7 @@ void load_careers()
 {
     State &s = g();
     s.facts.titles.clear();
+    s.facts.driver_titles.clear();
     char buf[16384];
     size_t len = 0;
     if (st::list(kCareerDir, buf, sizeof buf, &len) != st::Result::ok)
@@ -232,6 +275,9 @@ void load_careers()
         tc::CareerFile f = tc::load_career(read_file(path.c_str()));
         for (const auto &[season, id] : f.titles)
             s.facts.titles.push_back(id);
+        std::string_view key = n.size() > 4 && n.substr(n.size() - 4) == ".txt" ? n.substr(0, n.size() - 4) : n;
+        for (auto &t : tc::driver_titles(key, f, s.races))
+            s.facts.driver_titles.push_back(std::move(t));
     }
 }
 
@@ -277,7 +323,7 @@ void load_history()
     int n = 0;
     for (const tc::Progress &p : s.progress)
         n += p.unlocked;
-    tlog("cabinet: %d / 25", n);
+    tlog("cabinet: %d / %zu", n, tc::kTrophyCount);
 }
 
 // ---- announcements -------------------------------------------------------------------------------------------
@@ -307,6 +353,149 @@ void show_popup(const char *why)
         tlog("notifications off: no popup for %zu trophy(ies)", s.pending_popup.size());
     }
     s.pending_popup.clear();
+}
+
+// ---- the card ------------------------------------------------------------------------------------------------
+
+bool cards_available() { return ov::available() && hs::available(); }
+
+bool try_font(const char *uri, const char *id)
+{
+    std::string bytes;
+    ga::Result r = ga::read(uri, bytes);
+    if (r != ga::Result::ok) {
+        tlog("font %s: %s", uri, ga::name(r));
+        return false;
+    }
+    // The .font resource may wrap the font file: only a validated font header is handed to the loader.
+    auto font = tc::find_sfnt(bytes);
+    if (!font) {
+        tlog("font %s: %zu bytes, no valid font inside", uri, bytes.size());
+        return false;
+    }
+    ov::Result lr = ov::load_font_memory(id, bytes.data() + font->first, font->second);
+    tlog("font %s: %s", uri, lr == ov::Result::ok ? "loaded" : ov::name(lr));
+    return lr == ov::Result::ok;
+}
+
+// The game's own fonts for the card, once the game's files can be read (outside paint).
+void load_card_fonts()
+{
+    State &s = g();
+    if (s.fonts_tried || !ga::available() || !ov::available())
+        return;
+    s.fonts_tried = true;
+    if (!ov::v5()) {
+        tlog("font: this launcher's overlay has no font loading; the card uses the built-in font");
+        return;
+    }
+    g_bold_ok = try_font("eaid://ui_package/art/fonts/formula1-tv-600_bold_web.font", "tc_bold");
+    g_reg_ok = try_font("eaid://ui_package/art/fonts/formula1_cyrgrk-display-reg-web.font", "tc_reg");
+}
+
+// A trophy's lit icon for the card (the addon's own PNG), loaded once (outside paint).
+bool load_icon(const std::string &icon)
+{
+    State &s = g();
+    if (std::find(s.icons_loaded.begin(), s.icons_loaded.end(), icon) != s.icons_loaded.end())
+        return true;
+    ov::Result r = ov::load_image(icon, "ui/icons/" + icon + ".png");
+    if (r != ov::Result::ok) {
+        tlog("card icon %s: %s", icon.c_str(), ov::name(r));
+        return false;
+    }
+    s.icons_loaded.push_back(icon);
+    return true;
+}
+
+std::string icon_of(std::string_view id) { return "tc_" + std::string(id) + "_lit"; }
+
+// New unlocks at the final result: a card each, or the popup when the card can't show.
+void queue_cards(const std::vector<std::string_view> &ids)
+{
+    State &s = g();
+    if (ids.empty())
+        return;
+    if (!notifications) {
+        tlog("notifications off: no card for %zu trophy(ies)", ids.size());
+        return;
+    }
+    if (!cards_available()) {
+        tlog("the overlay or HUD slots aren't available: %zu trophy(ies) go to the popup", ids.size());
+        s.pending_popup.insert(s.pending_popup.end(), ids.begin(), ids.end());
+        return;
+    }
+    for (std::string_view id : ids) {
+        load_icon(icon_of(id));
+        s.cards.push(id);
+        tlog("card: %.*s queued", int(id.size()), id.data());
+    }
+}
+
+// Cards not yet shown whole go to the popup (the session ended, or the game went to the menus).
+void cards_to_popup(const char *why)
+{
+    State &s = g();
+    auto left = s.cards.drain();
+    if (left.empty())
+        return;
+    tlog("%zu card(s) not shown (%s): they go to the popup", left.size(), why);
+    s.pending_popup.insert(s.pending_popup.end(), left.begin(), left.end());
+}
+
+// The frame thread's half of the card: runs the queue's clock and hands the paint thread what to draw.
+void tick_cards(double dt, bool may_draw)
+{
+    State &s = g();
+    auto shown = s.cards.tick(dt, may_draw);
+    CardPaint p;
+    p.stamp = std::chrono::steady_clock::now();
+    if (shown) {
+        const tc::Trophy *t = tc::find_trophy(shown->id);
+        p.have = t != nullptr;
+        p.id = std::string(shown->id);
+        p.name = tc::card_name(shown->id);
+        p.line = tc::card_line(shown->id);
+        p.icon = icon_of(shown->id);
+        p.icon_ok = std::find(s.icons_loaded.begin(), s.icons_loaded.end(), p.icon) != s.icons_loaded.end();
+        p.tier = t ? t->tier : tc::Tier::bronze;
+        p.slide = shown->slide;
+    }
+    std::lock_guard lock(g_paint_mu);
+    if (p.have && g_paint.id != p.id && kTestBuild)
+        tlog("card: %s on screen", p.id.c_str());
+    g_paint = std::move(p);
+}
+
+void paint(SwoftyPaint *p, void *)
+{
+    static bool named = false;
+    if (!named)
+        named = hs::declare(kCardSlot) == hs::Result::ok;
+    float w = 0, h = 0;
+    ov::size(p, &w, &h);
+    hs::Placement at;
+    if (hs::get(kCardSlot, w, h, at) != hs::Result::ok || !at.visible)
+        return;
+    CardPaint v;
+    {
+        std::lock_guard lock(g_paint_mu);
+        v = g_paint;
+    }
+    bool fresh = v.have && std::chrono::steady_clock::now() - v.stamp < std::chrono::milliseconds(500);
+    if (!fresh && !at.editor_open)
+        return; // nothing to show, or the frame thread stopped (a load screen): no stale card
+    if (!fresh) { // the HUD editor: a sample card to place
+        v.name = tc::card_name("maiden_win");
+        v.line = tc::card_line("maiden_win");
+        v.icon = icon_of("maiden_win");
+        v.icon_ok = true;
+        v.tier = tc::Tier::bronze;
+    }
+    tc::CardRes res{g_bold_ok ? std::string_view("tc_bold") : std::string_view(),
+                    g_reg_ok ? std::string_view("tc_reg") : std::string_view(), v.icon_ok};
+    tc::CardView cv{tc::kCardLabel, v.name, v.line, v.icon, v.tier, at.editor_open ? 1.f : v.slide};
+    tc::draw_trophy_card(p, at.x, at.y, at.w, at.h, cv, res, at.opacity);
 }
 
 // ---- the screen ------------------------------------------------------------------------------------------------
@@ -427,9 +616,11 @@ void career_tick()
     std::vector<std::string> lines = titles.empty() ? std::vector<std::string>{"none"} : titles;
     for (const std::string &id : lines) {
         s.career.titles.emplace_back(si, id);
-        append_line(path, tc::title_line(si, id));
+        append_line(path, tc::title_line(si, id, season->year));
         if (id != "none")
             s.facts.titles.push_back(id);
+        if (id == "world_champion")
+            s.facts.driver_titles.push_back({key, si, season->year});
     }
     auto fresh = rederive("career", false);
     if (!fresh.empty()) {
@@ -459,6 +650,20 @@ tc::Context make_context(const live::Session &ls)
         if (!c.season_year)
             c.season_year = s.facts_now.career_year;
     }
+    if (!career) {
+        c.season_year = tc::season_year_for(false, 0, s.facts_now.package_season, s.facts_now.content,
+                                            s.facts_now.setup_mode, kStockYear);
+    } else if (!c.season_year) {
+        c.season_year = tc::season_year_for(true, 0, s.facts_now.package_season, s.facts_now.content,
+                                            s.facts_now.setup_mode, kStockYear);
+    }
+    tlog("season: %d (%s)", c.season_year,
+         career                              ? "the career's year"
+         : s.facts_now.package_season        ? "the season box's content package"
+         : !s.facts_now.content.empty()      ? "unknown: the box's package names no year"
+         : s.facts_now.setup_mode.empty()    ? "unknown: no setup mode"
+         : s.facts_now.setup_mode == "f1_26" ? "the stock 2026 box (setup mode f1_26)"
+                                             : "the stock box");
     c.season_key = tc::season_key(career, c.season_year, s.facts_now.content);
     c.in_room = s.facts_now.in_room;
     c.excluded_mode = s.facts_now.excluded_mode;
@@ -551,6 +756,8 @@ tc::SessionSnap make_snap(const live::Session &ls, bool log_flags)
     return snap;
 }
 
+void settle_final();
+
 void race_frame()
 {
     State &s = g();
@@ -563,6 +770,8 @@ void race_frame()
             return;
         tc::Context c = make_context(*ls);
         s.tracker.begin(c);
+        s.gate.reset();
+        s.settled_final = false;
         s.begun = true;
         first = true;
         s.last_generation = ls->generation;
@@ -604,7 +813,12 @@ void race_frame()
         else if (!fresh.empty())
             s.pending_popup.insert(s.pending_popup.end(), fresh.begin(), fresh.end());
     }
+    if (!s.settled_final && !snap.replay)
+        if (auto cars = tc::gate_cars(snap); cars && s.gate.feed(*cars, s.clock))
+            settle_final();
 }
+
+void correct_at_end();
 
 void settle(int64_t why)
 {
@@ -613,8 +827,18 @@ void settle(int64_t why)
         return;
     if (why == 1) {
         s.tracker.restart();
-        tlog("restart: this attempt is thrown away");
+        if (s.settled_final)
+            tlog("restart after the final result: the race stays counted");
+        else
+            tlog("restart: this attempt is thrown away");
         s.begun = false; // the restarted session begins afresh on its first frame
+        s.settled_final = false;
+        return;
+    }
+    if (s.settled_final) {
+        correct_at_end();
+        s.begun = false;
+        s.settled_final = false;
         return;
     }
     auto out = s.tracker.settle();
@@ -648,6 +872,93 @@ void settle(int64_t why)
     s.pending_popup.insert(s.pending_popup.end(), fresh.begin(), fresh.end());
 }
 
+// The result is final (every racer classified and the player's result steady): the race settles now, and its
+// unlocks get cards during the celebration.
+void settle_final()
+{
+    State &s = g();
+    s.settled_final = true;
+    s.final_race = SIZE_MAX;
+    s.tracker.mark_final();
+    auto out = s.tracker.settle();
+    tlog("gate: the result is final");
+    if (detailed_log)
+        for (const std::string &line : s.tracker.detail())
+            tlog("%s", line.c_str());
+    if (auto n = std::get_if<tc::NotCounted>(&out)) {
+        if (*n != tc::NotCounted::not_race || detailed_log)
+            tlog("race not counted: %s", tc::name(*n));
+        return;
+    }
+    const tc::RaceRecord &r = std::get<tc::RaceRecord>(out);
+    s.races.push_back(r);
+    s.final_race = s.races.size() - 1;
+    if (s.storage_ok) {
+        auto res = append_line(kRaces, tc::to_line(r));
+        if (res != st::Result::ok)
+            tlog("saving the race failed (%s): it counts for this session only", st::name(res));
+    }
+    tlog("race counted at the final result: %c, %s, team %s, season '%s', grid P%d -> P%d (status %d), led %d/%d, "
+         "FL %s, wet %s, clean %s, teammate %c, rivals out %d, P%d a lap from the end, %.1f km%s",
+         char(r.mode), r.track.c_str(), r.team.c_str(), r.season_key.c_str(), r.grid, r.finish_pos, int(r.status),
+         r.laps_led, r.laps, r.fastest_lap ? "yes" : "no", r.wet ? "yes" : "no", r.clean ? "yes" : "no", r.beat_teammate,
+         r.others_out, r.p_penultimate, r.length_km, r.dev ? " [dev]" : "");
+    auto fresh = rederive(("race:" + r.date + ":" + r.track).c_str(), s.dev);
+    s.at_final = tc::derive(s.races, s.laps, s.facts, s.dev);
+    queue_cards(fresh);
+}
+
+// session.end after a final-result settle: the result is read again. A change rewrites the race's line, takes
+// back any trophy that no longer holds, and adds any it now earns (those go to the popup).
+void correct_at_end()
+{
+    State &s = g();
+    if (s.final_race >= s.races.size())
+        return; // the race didn't count at its final result
+    auto out = s.tracker.settle();
+    auto r = std::get_if<tc::RaceRecord>(&out);
+    if (!r) {
+        tlog("session end: the race no longer reads as counted (%s); the final result stands",
+             tc::name(std::get<tc::NotCounted>(out)));
+        return;
+    }
+    std::string was = tc::to_line(s.races[s.final_race]), now = tc::to_line(*r);
+    if (was == now) {
+        if (detailed_log)
+            tlog("session end: the result is unchanged");
+        return;
+    }
+    tlog("correction: the result changed at session end: grid P%d -> P%d (status %d), clean %s, rivals out %d",
+         r->grid, r->finish_pos, int(r->status), r->clean ? "yes" : "no", r->others_out);
+    s.races[s.final_race] = *r;
+    if (s.storage_ok) {
+        std::string text = read_file(kRaces);
+        size_t at = text.rfind(was);
+        if (at != std::string::npos) {
+            text.replace(at, was.size(), now);
+            auto res = st::write(kRaces, text);
+            tlog("correction: races.csv rewritten (%s)", st::name(res));
+        } else {
+            tlog("correction: the race's line wasn't found in races.csv; the change counts for this session only");
+        }
+    }
+    auto at_end = tc::derive(s.races, s.laps, s.facts, s.dev);
+    tc::Revision rev = tc::revise(s.at_final, at_end);
+    for (std::string_view id : rev.revoked) {
+        s.unlocks.erase(std::remove_if(s.unlocks.begin(), s.unlocks.end(), [&](const tc::Unlock &u) { return u.id == id; }),
+                        s.unlocks.end());
+        if (s.storage_ok) {
+            std::string text = read_file(kTrophiesFile);
+            auto res = st::write(kTrophiesFile, tc::without_unlock(text, id));
+            tlog("correction: revoked %.*s (it no longer holds; trophies.csv %s)", int(id.size()), id.data(),
+                 st::name(res));
+        }
+    }
+    auto fresh = rederive(("race:" + r->date + ":" + r->track).c_str(), s.dev);
+    s.pending_popup.insert(s.pending_popup.end(), fresh.begin(), fresh.end());
+    s.screen_dirty = true;
+}
+
 // ---- callbacks ---------------------------------------------------------------------------------------------
 
 void frame(double dt, void *)
@@ -659,18 +970,26 @@ void frame(double dt, void *)
         s.next_sample = s.clock + kSampleEvery;
         if (s.session_open && live::available())
             race_frame();
-        else if (!s.pending_popup.empty() && !s.session_open)
+        else if (!s.session_open && !s.cards.empty())
+            cards_to_popup("back in the menus");
+        if (!s.pending_popup.empty() && !s.session_open)
             show_popup("back in the menus");
     }
+    load_card_fonts();
+    bool may_draw = false;
+    if (s.session_open && live::available())
+        if (auto ls = live::session())
+            may_draw = tc::card_may_draw(live::hud_visible(*ls).value_or(false), uint8_t(live::hud_hidden_by(*ls)));
+    tick_cards(dt, may_draw);
     if (s.clock >= s.next_career) {
         s.next_career = s.clock + kCareerEvery;
         career_tick();
     }
     if (kTestBuild && s.clock >= s.next_state) {
         s.next_state = s.clock + kStateEvery;
-        tlog("state: session %s, begun %s, pending popup %zu, races %zu, laps led %zu, unlocks %zu",
-             s.session_open ? "open" : "closed", s.begun ? "yes" : "no", s.pending_popup.size(), s.races.size(),
-             s.laps.size(), s.unlocks.size());
+        tlog("state: session %s, begun %s, final %s, cards %zu, pending popup %zu, races %zu, laps led %zu, unlocks %zu",
+             s.session_open ? "open" : "closed", s.begun ? "yes" : "no", s.settled_final ? "yes" : "no", s.cards.size(),
+             s.pending_popup.size(), s.races.size(), s.laps.size(), s.unlocks.size());
     }
     publish_screen();
 }
@@ -703,6 +1022,7 @@ void on_session_unload(const SwoftyEvent *, void *)
     s.facts_now = {};
     s.flow_names.clear();
     s.multiplayer_flow = false;
+    cards_to_popup("session unload");
     if (!s.pending_popup.empty())
         show_popup("session unload");
 }
@@ -726,6 +1046,30 @@ void on_flow_state(const SwoftyEvent *e, void *)
         tlog("flow state %s", name.c_str());
 }
 
+// The seasons a player has: every content package's year, the base game's own, and 2026 when the player owns it.
+void refresh_installed_years()
+{
+    State &s = g();
+    std::vector<int> years{kStockYear};
+#if __has_include(<swofty/record.hpp>)
+    for (const auto &ref : swofty::content::packages.all())
+        if (auto pkg = swofty::content::packages.get(ref); pkg && pkg->season > 0)
+            years.push_back(pkg->season);
+    if (swofty::content::owned("f1_2026") == swofty::content::Ownership::owned)
+        years.push_back(2026);
+#endif
+    std::sort(years.begin(), years.end());
+    years.erase(std::unique(years.begin(), years.end()), years.end());
+    if (years != s.installed_years) {
+        s.installed_years = years;
+        s.screen_dirty = true;
+        std::string list;
+        for (int y : years)
+            list += (list.empty() ? "" : " ") + std::to_string(y);
+        tlog("seasons installed: %s", list.c_str());
+    }
+}
+
 #if __has_include(<swofty/record.hpp>)
 void on_session_context(std::span<const std::byte>, const ev::Context &ctx)
 {
@@ -740,9 +1084,16 @@ void on_session_context(std::span<const std::byte>, const ev::Context &ctx)
     f.content = ctx.content().id;
     if (const auto &c = ctx.career())
         f.career_year = c->year;
+    if (const auto &sv = ctx.session())
+        f.setup_mode = sv->setup_mode;
+    if (!f.content.empty())
+        if (auto pkg = swofty::content::packages.get(swofty::content::packages[f.content]); pkg && pkg->season > 0)
+            f.package_season = pkg->season;
     s.facts_now = f;
-    tlog("session context: mode %s, content '%s', career year %d, room %s", f.mode.c_str(), f.content.c_str(),
-         f.career_year, f.in_room ? "yes" : "no");
+    refresh_installed_years();
+    tlog("session context: mode %s, content '%s' (season %s), setup mode '%s', career year %d, room %s", f.mode.c_str(),
+         f.content.c_str(), f.package_season ? std::to_string(*f.package_season).c_str() : "none",
+         f.setup_mode.c_str(), f.career_year, f.in_room ? "yes" : "no");
 }
 #endif
 
@@ -767,11 +1118,20 @@ SWOFTY_ON_LOAD
         tlog("DEV: %s is present: races of any length count, marked dev", kDevAnyLength);
     static Screen screen;
     s.screen = &screen;
+    refresh_installed_years();
+    if (cards_available())
+        load_icon(icon_of("maiden_win")); // the HUD editor's sample card
+    tlog("card: overlay %s, HUD slots %s", ov::available() ? "on" : "off", hs::available() ? "on" : "off");
     auto check = [](const char *what, ev::Result r) {
         if (r != ev::Result::ok)
             tlog("%s not registered (%d)", what, int(r));
     };
     check("frame callback", ev::on_frame(frame));
+    if (ov::available()) {
+        ov::Result pr = ov::on_paint(paint);
+        if (pr != ov::Result::ok)
+            tlog("card paint callback not registered (%s): unlocks go to the popup", ov::name(pr));
+    }
     check("session.start", ev::subscribe(SWOFTY_EVENT_SESSION_START, on_session_start));
     check("session.end", ev::subscribe(SWOFTY_EVENT_SESSION_END, on_session_end));
     check("session.unload", ev::subscribe(SWOFTY_EVENT_SESSION_UNLOAD, on_session_unload));

@@ -105,3 +105,34 @@ TEST(correction_adds_unlock_earned_late)
     CHECK(r.added.size() == 1 && r.added[0] == "clean_sheet" && r.revoked.empty());
     CHECK(tc::revise(cq::board({"maiden_win"}), cq::board({"maiden_win"})).added.empty());
 }
+
+// Task 8: when the card may draw, and the gate's input from a frame.
+TEST(card_draws_on_hud_or_celebration_only)
+{
+    CHECK(tc::card_may_draw(true, 0));
+    CHECK(tc::card_may_draw(false, 2));       // the celebration cutscene
+    CHECK(!tc::card_may_draw(false, 0));      // hidden for no known reason
+    CHECK(!tc::card_may_draw(false, 1));      // a menu
+    CHECK(!tc::card_may_draw(false, 2 | 4));  // a replay of the cutscene
+    CHECK(!tc::card_may_draw(false, 2 | 16)); // paused
+    CHECK(!tc::card_may_draw(true, 4));       // a replay with its HUD up
+}
+
+TEST(gate_cars_from_racers_with_a_status_reading)
+{
+    tc::SessionSnap s;
+    s.player = 0;
+    tc::CarSnap me, ai, parked;
+    me.vehicle = 0, me.racer = true, me.player = true, me.position = 1, me.result_status = 3;
+    ai.vehicle = 1, ai.racer = true, ai.position = 2, ai.result_status = 4;
+    parked.vehicle = 2, parked.racer = false; // not in the race: ignored
+    s.cars = {me, ai, parked};
+    auto g = tc::gate_cars(s);
+    CHECK(g && g->size() == 2 && (*g)[0].player && (*g)[0].position == 1 && (*g)[0].status == 3 && (*g)[1].status == 4);
+    s.cars[1].result_status.reset(); // a racer without a reading this frame: skip the frame
+    CHECK(!tc::gate_cars(s));
+    s.cars[1].result_status = 4;
+    s.cars[0].position.reset(); // the player's position unread: position 0 (re-sorting)
+    auto h = tc::gate_cars(s);
+    CHECK(h && (*h)[0].position == 0);
+}
