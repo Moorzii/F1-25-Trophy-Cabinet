@@ -3,6 +3,7 @@
 ## Status
 
 - 13 Dec 2026: design and plan agreed (`docs/superpowers/specs/2026-12-13-trophy-cabinet-design.md`, `docs/superpowers/plans/2026-12-13-trophy-cabinet.md`). Building v1.0.0.
+- 14 Dec 2026: Brad found the first build underwhelming. Redesign before 1.0 (`docs/superpowers/specs/2026-12-14-trophy-cabinet-v1-redesign.md`, `docs/superpowers/plans/2026-12-14-trophy-cabinet-redesign.md`): the trophy card at the final result, an icon-grid cabinet, season trophies, 30 trophies in three tiers.
 
 ## Launcher updates checked
 
@@ -45,12 +46,11 @@
 - The live session type read 0 at the first sample (0.1 s after session.start), and the tracker kept the first value. tc3 keeps the latest non-zero type (test `session_type_read_late`).
 - Confirmed from the log: every AI car `ai_driving`, the player human; track name `monaco` (stock name matches Monaco Crown); track wetness 0.0 on the 0..1 scale; `total_laps` 1 from memory; the session context gives mode `grand_prix`, content '' (stock box), no room; no flow-state name matched the multiplayer list (most read as `#hash`).
 
-## Next session: start here
+## Next session: start here (14 Dec, redesign)
 
-1. Brad: BUILD_TEST.bat (tc3), DEV_ANY_LENGTH_ON.bat still on, Detailed log on, one 1-lap race (any track). Read `race counted:`, the verdicts, the popup line and its trigger, and `lap N led`.
-2. Then test 3 (a short career race): career key, season index/year, the season-start snapshot line.
-3. The launcher fix (`fix-home-tile-routes` in /home/claude/swofty, patch in outputs): Brad hasn't said yet whether to push it to his fork or apply the patch himself. Release plan: if it isn't merged when tests 2 and 3 pass, ship 1.0 with the collection as a popup from an ADDON SETTINGS row and the screen in 1.1.
-4. Then Tasks 11–12 (release build, zip, notes, repo — ask Brad before creating it — descriptions).
+1. Brad: BUILD_TEST.bat (tc8), launcher off/on (swofty.json, hud and screen changed). Check 1: the cabinet (DEV_PREVIEW_ON for everything lit): rows, icons, tags, details, SEASONS row with 19 slots shown and 5 hidden, move left/right along SEASONS to its end, Back to the main menu. Check 2: DEV_ANY_LENGTH_ON, win a 1-lap race, watch for the card over the celebration (log: `card slot: found`, `gate: the result is final`, `card: ... on screen`).
+2. If an empty season slot shows or traps the focus: make the slots always shown (fallback in the spec).
+3. Then the final whole-branch review, Tasks 11–12 (release build, zip, notes, repo: ask Brad before creating it, descriptions), and delete `_to_delete/` on the PC.
 
 ## Test 3 (13 Dec, career races) and the PR
 
@@ -62,3 +62,10 @@
 - PR #2023 merged (in 1.11.14 and 1.12.0). The TROPHY CABINET tile opens the screen: stock layout, red title badge "TROPHY CABINET 25 / 25" (dev preview), 25 rows, help panel follows the focus, about panel "25 of 25 trophies unlocked. Latest: ...". Screenshot taken.
 - The middle dot (U+00B7) drew as a box in the row values: tc5 writes "UNLOCKED - 13 DEC 2026". The em dash in the popup renders fine.
 - compat.launcher raised to >=1.11.14. Next: Brad runs BUILD_RELEASE.bat, checks the dash and Back, DEV_OFF; then zip, notes, repo (ask first), push, upload steps.
+
+## Redesign tests (14 Dec)
+
+- **Grid spike (13:49):** the ADDON SETTINGS home grid copied as our screen works. A tile's icon (`textureOverride`) bound to a `#view_model_data` leaf switches live with `#overrides.home_screen.tiles_solo_6x6[name]`, `...6x6.name`, no `#`, and a stock `#overrides.settings.swofty_addons.<id>`; title, subtitle, details and screen title update live. Unfocused tiles dim every icon (stock). The icon sits lower right and overlaps long detail lines.
+- **Home tile:** a `ui.tile` with an image is added but doesn't show in the text-style main menu: keep it without one.
+- **Deploy:** the launcher copies an addon into the game folder and takes only files the registry references; `overlay::load_image` of a PNG nothing references fails ("is missing"). Every card icon is a `ui.texture_slice`.
+- **Card test 1 (14:18, tc6):** the gate fired 2 s after the field classified, the race counted at the final result (y2026 from the stock 2026 box, 19 seasons installed), Lights to Flag unlocked and queued, the game's fonts loaded. Nothing drew: a HUD slot needs its `hud.slot` record in an `operations.hud` file (`hud/slots.json`), fixed in tc7.

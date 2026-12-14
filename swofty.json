@@ -4,7 +4,7 @@
   "name": "Trophy Cabinet",
   "version": "1.0.0",
   "author": "Moorzii",
-  "description": "Earn 25 trophies for real feats in Grand Prix, Career, My Team and Instant Race. Unlocks pop up in the game's own race HUD, and your collection lives on the main menu.",
+  "description": "Earn 30 trophies and a trophy for every season you own, in Grand Prix, Career, My Team and Instant Race. A card swipes in when you earn one, and your cabinet lives on the main menu.",
   "license": "MIT",
   "repository": "https://github.com/Moorzii/F1-25-Trophy-Cabinet",
   "icon": "icon.png",
@@ -33,7 +33,7 @@
       "id": "notifications",
       "type": "toggle",
       "label": "Notifications",
-      "description": "Announce new trophies: a race notification on track, and a popup on the results screen.",
+      "description": "Announce new trophies: the trophy card after the line, a race notification on track, and a popup back in the menus.",
       "default": true,
       "binds": "native"
     },
