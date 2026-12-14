@@ -104,12 +104,28 @@ inline constexpr float kWetness = 0.5f;
 
 inline bool is_wet_tyre(char t) { return t == 'I' || t == 'W'; }
 
-// The season a race counts in for Time Traveller: a career season by its year, a Grand Prix by the content box
-// it loaded. The stock Grand Prix box has no known year, so it counts as no season (it would double-count the
-// stock career's). A career with no year falls back to its content box.
+// The year of the season a race is in; 0 when nothing says. A career season is its year. A Grand Prix box an
+// addon provides is its content package's season. A stock box has no package: the base game's 2026 box runs
+// under the game's own f1_26 setup mode, and any other stock box is the game's own season (stock_year). A
+// career never falls back to a stock box's year.
+inline int season_year_for(bool career, int career_year, std::optional<int> package_season, std::string_view content_id,
+                           std::string_view setup_mode, int stock_year = 2025)
+{
+    if (career && career_year > 0)
+        return career_year;
+    if (package_season && *package_season > 0)
+        return *package_season;
+    if (career || !content_id.empty() || setup_mode.empty())
+        return 0;
+    return setup_mode == "f1_26" ? 2026 : stock_year;
+}
+
+// The season a race counts in for Time Traveller and the season tiles: its year when known (careers and Grand
+// Prix alike), else the content box it loaded; empty when neither is known.
 inline std::string season_key(bool career, int year, std::string_view content)
 {
-    if (career && year > 0)
+    (void)career;
+    if (year > 0)
         return "y" + std::to_string(year);
     return std::string(content);
 }

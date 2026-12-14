@@ -548,3 +548,41 @@ TEST(p_penultimate_unknown_without_sample)
     auto r = trk::rec(t.settle());
     CHECK(!r || r->p_penultimate == 0);
 }
+
+// Redesign Task 4: the season a race counts in, by year.
+TEST(season_year_career_wins)
+{
+    CHECK(tc::season_year_for(true, 2008, 2017, "pkg/x", "swofty_f1") == 2008);
+}
+
+TEST(season_year_from_package)
+{
+    CHECK(tc::season_year_for(false, 0, 2012, "pkg/x", "swofty_f1") == 2012);
+    CHECK(tc::season_year_for(false, 0, 2012, "pkg/x", "f1_26") == 2012); // the package names its own year
+}
+
+TEST(season_year_stock_2026_by_setup_mode)
+{
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "", "f1_26") == 2026);
+}
+
+TEST(season_year_stock_default_2025)
+{
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "", "swofty_f1") == 2025);
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "", "f1") == 2025);
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "", "swofty_f1", 2027) == 2027);
+}
+
+TEST(season_year_unknown_when_nothing_known)
+{
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "pkg/x", "swofty_f1") == 0); // a package without a year
+    CHECK(tc::season_year_for(false, 0, 0, "pkg/x", "") == 0);
+    CHECK(tc::season_year_for(false, 0, std::nullopt, "", "") == 0); // setup mode unreadable
+    CHECK(tc::season_year_for(true, 0, std::nullopt, "", "") == 0);
+}
+
+TEST(season_key_uses_year_in_gp)
+{
+    CHECK(tc::season_key(false, 2012, "pkg/x") == "y2012");
+    CHECK(tc::season_key(false, 2025, "") == "y2025");
+}
