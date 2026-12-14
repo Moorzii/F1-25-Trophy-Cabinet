@@ -18,6 +18,7 @@
 #include <swofty/storage.hpp>
 #if __has_include(<swofty/record.hpp>)
 #include <swofty/systems/content.hpp>
+#include <swofty/systems/ui.hpp>
 #endif
 
 #include <algorithm>
@@ -28,10 +29,13 @@
 #include <ctime>
 #include <atomic>
 #include <mutex>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "cabinet_draw.hpp"
+#include "cabinet_model.hpp"
 #include "card_draw.hpp"
 #include "card_queue.hpp"
 #include "career_logic.hpp"
@@ -58,7 +62,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc9";
+constexpr const char *kVersion = "v1.0.0-tc10";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -158,40 +162,6 @@ bool exists(const char *path)
     return st::size(path, &n) == st::Result::ok;
 }
 
-// The cabinet grid's leaves (ui/trophy_cabinet.ui binds them): per trophy t<NN>_icon/_title/_value, per season
-// slot s<NN>_icon/_title/_value/_shown, the title and the SEASONS label.
-struct Screen {
-    hud::Leaves L{"view_model_data.hud_tc_"};
-    hud::TextLeaf title = L.text("title");
-    hud::TextLeaf seasons_header = L.text("seasons_header");
-    std::array<hud::TextLeaf, tc::kTrophyCount> t_icon = texts("t%02d_icon", 96), t_title = texts("t%02d_title", 96),
-                                                t_value = texts("t%02d_value", 64);
-    std::array<hud::TextLeaf, tc::kSeasonSlots> s_icon = texts<tc::kSeasonSlots>("s%02d_icon", 96),
-                                                s_title = texts<tc::kSeasonSlots>("s%02d_title", 96),
-                                                s_value = texts<tc::kSeasonSlots>("s%02d_value", 64);
-    std::array<hud::BoolLeaf, tc::kSeasonSlots> s_shown = flags("s%02d_shown");
-
-    template <size_t N = tc::kTrophyCount> std::array<hud::TextLeaf, N> texts(const char *fmt, uint32_t cap)
-    {
-        std::array<hud::TextLeaf, N> v{};
-        for (size_t i = 0; i < N; i++) {
-            char key[24];
-            std::snprintf(key, sizeof key, fmt, int(i));
-            v[i] = L.text(key, cap);
-        }
-        return v;
-    }
-    std::array<hud::BoolLeaf, tc::kSeasonSlots> flags(const char *fmt)
-    {
-        std::array<hud::BoolLeaf, tc::kSeasonSlots> v{};
-        for (size_t i = 0; i < tc::kSeasonSlots; i++) {
-            char key[24];
-            std::snprintf(key, sizeof key, fmt, int(i));
-            v[i] = L.boolean(key);
-        }
-        return v;
-    }
-};
 
 // The context a session.start's events Context gives: Swofty multiplayer room, mode, content.
 struct SessionFacts {
@@ -217,6 +187,14 @@ struct CardPaint {
 
 std::mutex g_paint_mu;
 CardPaint g_paint;
+
+// The cabinet the paint thread draws: rebuilt on the frame thread when the trophies change, swapped in whole.
+std::mutex g_cab_mu;
+std::shared_ptr<const tc::Cabinet> g_cab;
+std::atomic<bool> g_cab_open{false};        // the host screen is open (ui.route.open / ui.screen.built)
+std::atomic<bool> g_cab_in_session{false};  // never drawn in a session
+std::atomic<bool> g_cab_icons{false};       // the icon images are loaded
+std::chrono::steady_clock::time_point g_cab_stamp{}; // the frame thread's last tick (under g_cab_mu)
 std::atomic<bool> g_bold_ok{false}, g_reg_ok{false};
 
 struct State {
@@ -257,9 +235,7 @@ struct State {
     tc::CareerFile career;
 
     // screen
-    Screen *screen = nullptr;
-    bool screen_dirty = true;
-    uint32_t leaf_generation = 0;
+    bool screen_dirty = true; // the cabinet needs rebuilding
 };
 
 State &g()
@@ -485,8 +461,11 @@ void tick_cards(double dt, bool may_draw)
     g_paint = std::move(p);
 }
 
+void paint_cabinet(SwoftyPaint *p);
+
 void paint(SwoftyPaint *p, void *)
 {
+    paint_cabinet(p);
     float w = 0, h = 0;
     ov::size(p, &w, &h);
     hs::Placement at;
@@ -525,60 +504,95 @@ void paint(SwoftyPaint *p, void *)
 
 // ---- the screen ------------------------------------------------------------------------------------------------
 
-void publish_screen()
+void publish_cabinet()
 {
     State &s = g();
-    if (!s.screen)
+    {
+        std::lock_guard lock(g_cab_mu);
+        g_cab_stamp = std::chrono::steady_clock::now();
+    }
+    g_cab_in_session = s.session_open;
+    if (!s.screen_dirty)
         return;
-    uint32_t gen = hud::Leaves::generation();
-    if (!s.screen_dirty && gen == s.leaf_generation)
-        return;
-    s.leaf_generation = gen;
     s.screen_dirty = false;
     bool preview = dev_switch(kDevPreview);
-    Screen &sc = *s.screen;
-    int unlocked = 0;
-    for (size_t i = 0; i < s.progress.size(); i++) {
-        tc::Progress p = s.progress[i];
-        std::string date;
-        for (const tc::Unlock &u : s.unlocks)
-            if (!u.dev && u.id == p.id)
-                date = u.date;
-        if (preview) {
-            p.unlocked = true;
-            date = "2026-12-13";
-        }
-        unlocked += p.unlocked;
-        sc.L.set(sc.t_icon[i], tc::tile_icon(p.id, p.unlocked));
-        sc.L.set(sc.t_title[i], tc::tile_title(p));
-        sc.L.set(sc.t_value[i], tc::row_value(p, date));
-    }
-    tc::CareerFacts facts = s.facts;
-    std::vector<tc::RaceRecord> races = s.races;
-    if (preview) // every installed season lit, every other one gold
-        for (size_t k = 0; k < s.installed_years.size(); k++) {
-            tc::RaceRecord r;
-            r.season_year = s.installed_years[k];
-            r.finish_pos = 1;
-            races.push_back(r);
-            if (k % 2)
-                facts.driver_titles.push_back({"preview", int(k), s.installed_years[k]});
-        }
-    auto tiles = tc::season_tiles(races, facts, s.installed_years, false);
-    tc::SeasonSlots slots = tc::slots_for(tiles);
-    for (size_t j = 0; j < tc::kSeasonSlots; j++) {
-        const auto &t = slots.slots[j];
-        sc.L.set(sc.s_shown[j], t.has_value());
-        sc.L.set(sc.s_icon[j], t ? tc::season_icon(*t) : tc::season_icon({}));
-        sc.L.set(sc.s_title[j], t ? tc::season_title(*t) : std::string());
-        sc.L.set(sc.s_value[j], t ? tc::season_value(*t) : std::string());
-    }
-    sc.L.set(sc.title, tc::screen_title(unlocked));
-    sc.L.set(sc.seasons_header, tc::seasons_header(slots));
-    sc.L.flush();
+    auto tiles = tc::season_tiles(s.races, s.facts, s.installed_years, false);
+    auto cab = std::make_shared<tc::Cabinet>(tc::build_cabinet(s.progress, s.unlocks, tiles, preview));
     if (detailed_log || preview)
-        tlog("screen: %d / %zu trophies, seasons %d / %d won (%d shown)%s", unlocked, tc::kTrophyCount, slots.won,
-             slots.total, slots.total - slots.more, preview ? " (dev preview: everything shown unlocked)" : "");
+        tlog("cabinet: %d / %d trophies, seasons %d / %d won%s", cab->unlocked, cab->total, cab->sections.back().got,
+             cab->sections.back().total, preview ? " (dev preview: every trophy shown unlocked)" : "");
+    std::lock_guard lock(g_cab_mu);
+    g_cab = std::move(cab);
+}
+
+// The cabinet's icons for the overlay (the addon's own PNGs, each referenced by a ui.texture_slice so the launcher
+// deploys it). Outside paint, once.
+void load_cabinet_icons()
+{
+    State &s = g();
+    if (g_cab_icons || !ov::available())
+        return;
+    int ok = 0, n = 0;
+    auto one = [&](const std::string &icon) {
+        n++;
+        ok += load_icon(icon);
+    };
+    for (const tc::Trophy &t : tc::kTrophies) {
+        one("tc_" + std::string(t.id) + "_lit");
+        one("tc_" + std::string(t.id) + "_dim");
+    }
+    for (const char *k : {"tc_season_dim", "tc_season_lit", "tc_season_gold"})
+        one(k);
+    g_cab_icons = ok == n;
+    tlog("cabinet icons: %d of %d loaded", ok, n);
+    (void)s;
+}
+
+// The cabinet, drawn over its host screen while it's open (paint thread). Input is read without taking focus, so the
+// game keeps Back.
+void paint_cabinet(SwoftyPaint *p)
+{
+    static tc::CabNav nav;
+    static bool was_open = false;
+    std::shared_ptr<const tc::Cabinet> cab;
+    bool fresh;
+    {
+        std::lock_guard lock(g_cab_mu);
+        cab = g_cab;
+        fresh = std::chrono::steady_clock::now() - g_cab_stamp < std::chrono::seconds(2);
+    }
+    bool open = g_cab_open && !g_cab_in_session && fresh && cab;
+    if (!open) {
+        was_open = false;
+        return;
+    }
+    if (!was_open) {
+        nav = tc::CabNav{};
+        was_open = true;
+    }
+    int count = int(cab->sections.size());
+    auto in = ov::input(p);
+    const uint32_t up = SWOFTY_PAD_UP, down = SWOFTY_PAD_DOWN, left = SWOFTY_PAD_LEFT, right = SWOFTY_PAD_RIGHT;
+    bool shift = in.key_down(VK_SHIFT);
+    if (in.pad_hit(SWOFTY_PAD_RB) || (in.key_typed(VK_TAB) && !shift) || in.key_typed(VK_NEXT))
+        nav.section(1, count);
+    if (in.pad_hit(SWOFTY_PAD_LB) || (in.key_typed(VK_TAB) && shift) || in.key_typed(VK_PRIOR))
+        nav.section(-1, count);
+    const tc::CabSection &sec = cab->sections[std::clamp(nav.section_index, 0, count - 1)];
+    int rows = tc::cabinet_visible_rows(sec), cards = int(sec.cards.size());
+    if (in.pad_hit(left) || in.key_typed(VK_LEFT))
+        nav.move(-1, 0, cards, rows);
+    if (in.pad_hit(right) || in.key_typed(VK_RIGHT))
+        nav.move(1, 0, cards, rows);
+    if (in.pad_hit(up) || in.key_typed(VK_UP))
+        nav.move(0, -1, cards, rows);
+    if (in.pad_hit(down) || in.key_typed(VK_DOWN))
+        nav.move(0, 1, cards, rows);
+    float w = 0, h = 0;
+    ov::size(p, &w, &h);
+    tc::CardRes res{g_bold_ok ? std::string_view("tc_bold") : std::string_view(),
+                    g_reg_ok ? std::string_view("tc_reg") : std::string_view(), true};
+    tc::draw_cabinet(p, w, h, *cab, nav, res, g_cab_icons);
 }
 
 // ---- careers -----------------------------------------------------------------------------------------------
@@ -1036,7 +1050,8 @@ void frame(double dt, void *)
              s.session_open ? "open" : "closed", s.begun ? "yes" : "no", s.settled_final ? "yes" : "no", s.cards.size(),
              s.pending_popup.size(), s.races.size(), s.laps.size(), s.unlocks.size());
     }
-    publish_screen();
+    load_cabinet_icons();
+    publish_cabinet();
 }
 
 void on_session_start(const SwoftyEvent *, void *)
@@ -1046,6 +1061,7 @@ void on_session_start(const SwoftyEvent *, void *)
     s.session_open = true;
     s.begun = false;
     s.session_started_at = s.clock;
+    g_cab_open = false;
     if (detailed_log)
         tlog("session.start");
 }
@@ -1161,8 +1177,6 @@ SWOFTY_ON_LOAD
         tlog("DEV: %s is present: the screen shows every trophy unlocked and races are marked dev", kDevPreview);
     if (dev_switch(kDevAnyLength))
         tlog("DEV: %s is present: races of any length count, marked dev", kDevAnyLength);
-    static Screen screen;
-    s.screen = &screen;
     refresh_installed_years();
     if (cards_available())
         load_icon(icon_of("maiden_win")); // the HUD editor's sample card
@@ -1183,6 +1197,23 @@ SWOFTY_ON_LOAD
     check("flow.state", ev::subscribe(SWOFTY_EVENT_FLOW_STATE, on_flow_state));
 #if __has_include(<swofty/record.hpp>)
     check("session.start context", ev::on("session.start").after(on_session_context));
+    // the cabinet's host screen: our route opens it, any other route (its Back) closes it
+    check("ui.route.open", ev::on<swofty::ui::events::RouteOpen>().after(
+                               [](const swofty::ui::events::RouteOpen &e, const ev::Context &) {
+                                   bool was = g_cab_open;
+                                   bool now = e.route() == tc::CabinetOpen::kRoute;
+                                   g_cab_open = now;
+                                   if (now != was)
+                                       tlog("cabinet %s (route %.*s)", now ? "opened" : "closed",
+                                            int(e.route().size()), e.route().data());
+                               }));
+    check("ui.screen.built", ev::on<swofty::ui::events::ScreenBuilt>().after(
+                                 [](const swofty::ui::events::ScreenBuilt &e, const ev::Context &) {
+                                     // logged only: whether a build means "opened" is checked in the PC test
+                                     if (kTestBuild && e.screen().find("trophy_cabinet") != std::string_view::npos)
+                                         tlog("screen built: %.*s (cabinet %s)", int(e.screen().size()),
+                                              e.screen().data(), g_cab_open ? "open" : "closed");
+                                 }));
 #else
     tlog("session context: this build has no typed events, so rooms and the season box aren't read");
 #endif
