@@ -1,6 +1,10 @@
 {
   "ui.screen": {
-    "trophy_cabinet": { "file": "ui/trophy_cabinet.ui", "flow": "flow_options", "anchor": "settings_container" }
+    "trophy_cabinet": {
+      "file": "ui/trophy_cabinet.ui",
+      "flow": "flow_options",
+      "anchor": "settings_container"
+    }
   },
   "ui.route": {
     "open_trophy_cabinet": {
@@ -12,8 +16,327 @@
   "ui.tile": {
     "trophy_cabinet_tile": {
       "place": "home",
-      "title": { "literal": "TROPHY CABINET" },
+      "title": {
+        "literal": "TROPHY CABINET"
+      },
       "route": "moorzii.trophy-cabinet/open_trophy_cabinet"
+    }
+  },
+  "ui.texture_slice": {
+    "tc_back_to_back_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_back_to_back_dim",
+      "image": "ui/icons/tc_back_to_back_dim.png"
+    },
+    "tc_back_to_back_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_back_to_back_lit",
+      "image": "ui/icons/tc_back_to_back_lit.png"
+    },
+    "tc_centurion_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_centurion_dim",
+      "image": "ui/icons/tc_centurion_dim.png"
+    },
+    "tc_centurion_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_centurion_lit",
+      "image": "ui/icons/tc_centurion_lit.png"
+    },
+    "tc_charge_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_charge_dim",
+      "image": "ui/icons/tc_charge_dim.png"
+    },
+    "tc_charge_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_charge_lit",
+      "image": "ui/icons/tc_charge_lit.png"
+    },
+    "tc_clean_sheet_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_clean_sheet_dim",
+      "image": "ui/icons/tc_clean_sheet_dim.png"
+    },
+    "tc_clean_sheet_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_clean_sheet_lit",
+      "image": "ui/icons/tc_clean_sheet_lit.png"
+    },
+    "tc_constructors_champion_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_constructors_champion_dim",
+      "image": "ui/icons/tc_constructors_champion_dim.png"
+    },
+    "tc_constructors_champion_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_constructors_champion_lit",
+      "image": "ui/icons/tc_constructors_champion_lit.png"
+    },
+    "tc_double_digits_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_double_digits_dim",
+      "image": "ui/icons/tc_double_digits_dim.png"
+    },
+    "tc_double_digits_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_double_digits_lit",
+      "image": "ui/icons/tc_double_digits_lit.png"
+    },
+    "tc_from_the_back_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_from_the_back_dim",
+      "image": "ui/icons/tc_from_the_back_dim.png"
+    },
+    "tc_from_the_back_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_from_the_back_lit",
+      "image": "ui/icons/tc_from_the_back_lit.png"
+    },
+    "tc_giant_killer_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_giant_killer_dim",
+      "image": "ui/icons/tc_giant_killer_dim.png"
+    },
+    "tc_giant_killer_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_giant_killer_lit",
+      "image": "ui/icons/tc_giant_killer_lit.png"
+    },
+    "tc_globetrotter_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_globetrotter_dim",
+      "image": "ui/icons/tc_globetrotter_dim.png"
+    },
+    "tc_globetrotter_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_globetrotter_lit",
+      "image": "ui/icons/tc_globetrotter_lit.png"
+    },
+    "tc_grand_slam_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_grand_slam_dim",
+      "image": "ui/icons/tc_grand_slam_dim.png"
+    },
+    "tc_grand_slam_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_grand_slam_lit",
+      "image": "ui/icons/tc_grand_slam_lit.png"
+    },
+    "tc_grand_tour_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_grand_tour_dim",
+      "image": "ui/icons/tc_grand_tour_dim.png"
+    },
+    "tc_grand_tour_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_grand_tour_lit",
+      "image": "ui/icons/tc_grand_tour_lit.png"
+    },
+    "tc_half_century_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_half_century_dim",
+      "image": "ui/icons/tc_half_century_dim.png"
+    },
+    "tc_half_century_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_half_century_lit",
+      "image": "ui/icons/tc_half_century_lit.png"
+    },
+    "tc_hall_of_fame_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_hall_of_fame_dim",
+      "image": "ui/icons/tc_hall_of_fame_dim.png"
+    },
+    "tc_hall_of_fame_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_hall_of_fame_lit",
+      "image": "ui/icons/tc_hall_of_fame_lit.png"
+    },
+    "tc_hat_trick_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_hat_trick_dim",
+      "image": "ui/icons/tc_hat_trick_dim.png"
+    },
+    "tc_hat_trick_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_hat_trick_lit",
+      "image": "ui/icons/tc_hat_trick_lit.png"
+    },
+    "tc_iron_man_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_iron_man_dim",
+      "image": "ui/icons/tc_iron_man_dim.png"
+    },
+    "tc_iron_man_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_iron_man_lit",
+      "image": "ui/icons/tc_iron_man_lit.png"
+    },
+    "tc_journeyman_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_journeyman_dim",
+      "image": "ui/icons/tc_journeyman_dim.png"
+    },
+    "tc_journeyman_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_journeyman_lit",
+      "image": "ui/icons/tc_journeyman_lit.png"
+    },
+    "tc_last_lap_hero_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_last_lap_hero_dim",
+      "image": "ui/icons/tc_last_lap_hero_dim.png"
+    },
+    "tc_last_lap_hero_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_last_lap_hero_lit",
+      "image": "ui/icons/tc_last_lap_hero_lit.png"
+    },
+    "tc_leader_of_the_pack_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_leader_of_the_pack_dim",
+      "image": "ui/icons/tc_leader_of_the_pack_dim.png"
+    },
+    "tc_leader_of_the_pack_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_leader_of_the_pack_lit",
+      "image": "ui/icons/tc_leader_of_the_pack_lit.png"
+    },
+    "tc_lights_to_flag_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_lights_to_flag_dim",
+      "image": "ui/icons/tc_lights_to_flag_dim.png"
+    },
+    "tc_lights_to_flag_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_lights_to_flag_lit",
+      "image": "ui/icons/tc_lights_to_flag_lit.png"
+    },
+    "tc_maiden_win_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_maiden_win_dim",
+      "image": "ui/icons/tc_maiden_win_dim.png"
+    },
+    "tc_maiden_win_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_maiden_win_lit",
+      "image": "ui/icons/tc_maiden_win_lit.png"
+    },
+    "tc_monaco_crown_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_monaco_crown_dim",
+      "image": "ui/icons/tc_monaco_crown_dim.png"
+    },
+    "tc_monaco_crown_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_monaco_crown_lit",
+      "image": "ui/icons/tc_monaco_crown_lit.png"
+    },
+    "tc_phoenix_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_phoenix_dim",
+      "image": "ui/icons/tc_phoenix_dim.png"
+    },
+    "tc_phoenix_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_phoenix_lit",
+      "image": "ui/icons/tc_phoenix_lit.png"
+    },
+    "tc_podium_collector_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_podium_collector_dim",
+      "image": "ui/icons/tc_podium_collector_dim.png"
+    },
+    "tc_podium_collector_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_podium_collector_lit",
+      "image": "ui/icons/tc_podium_collector_lit.png"
+    },
+    "tc_purple_patch_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_purple_patch_dim",
+      "image": "ui/icons/tc_purple_patch_dim.png"
+    },
+    "tc_purple_patch_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_purple_patch_lit",
+      "image": "ui/icons/tc_purple_patch_lit.png"
+    },
+    "tc_rain_master_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_rain_master_dim",
+      "image": "ui/icons/tc_rain_master_dim.png"
+    },
+    "tc_rain_master_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_rain_master_lit",
+      "image": "ui/icons/tc_rain_master_lit.png"
+    },
+    "tc_rookie_sensation_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_rookie_sensation_dim",
+      "image": "ui/icons/tc_rookie_sensation_dim.png"
+    },
+    "tc_rookie_sensation_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_rookie_sensation_lit",
+      "image": "ui/icons/tc_rookie_sensation_lit.png"
+    },
+    "tc_season_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_season_dim",
+      "image": "ui/icons/tc_season_dim.png"
+    },
+    "tc_season_gold": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_season_gold",
+      "image": "ui/icons/tc_season_gold.png"
+    },
+    "tc_season_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_season_lit",
+      "image": "ui/icons/tc_season_lit.png"
+    },
+    "tc_survivor_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_survivor_dim",
+      "image": "ui/icons/tc_survivor_dim.png"
+    },
+    "tc_survivor_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_survivor_lit",
+      "image": "ui/icons/tc_survivor_lit.png"
+    },
+    "tc_teammate_destroyer_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_teammate_destroyer_dim",
+      "image": "ui/icons/tc_teammate_destroyer_dim.png"
+    },
+    "tc_teammate_destroyer_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_teammate_destroyer_lit",
+      "image": "ui/icons/tc_teammate_destroyer_lit.png"
+    },
+    "tc_time_traveller_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_time_traveller_dim",
+      "image": "ui/icons/tc_time_traveller_dim.png"
+    },
+    "tc_time_traveller_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_time_traveller_lit",
+      "image": "ui/icons/tc_time_traveller_lit.png"
+    },
+    "tc_world_champion_dim": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_world_champion_dim",
+      "image": "ui/icons/tc_world_champion_dim.png"
+    },
+    "tc_world_champion_lit": {
+      "array": "overrides.home_screen.tiles_solo_6x6",
+      "name": "tc_world_champion_lit",
+      "image": "ui/icons/tc_world_champion_lit.png"
     }
   }
 }
