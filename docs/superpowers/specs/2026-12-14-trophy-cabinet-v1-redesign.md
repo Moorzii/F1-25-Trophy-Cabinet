@@ -28,7 +28,9 @@ Success: the screen reads as a trophy room and the moment you earn one feels lik
 A card drawn in a `hud.slot` with `swofty/overlay.hpp`. That's the route Swofty confirmed counts as the OSD system, the same one Teammate Tracker and Race Engineer Popup use. Players can move it with the launcher's HUD Editor.
 
 - **When:** after the chequered flag, once the race result is final. Final means every racer's result status is 3–7 (finished, DNF, DSQ, NC, retired), and the player's position and status haven't changed for 2 s. That is Teammate Tracker's recap signal, tightened to cover the whole field. At that moment the race settles: the record is written and the unlocks are worked out.
-- **Correction:** if `session.end` later reads a different result, the record is corrected and the log says so. An unlock already shown stays. That's rare: the game applies penalties before the field is classified.
+- **If the field isn't classified while the celebration is still on screen** (the player skips it, or it ends first), the card isn't shown. Its unlocks go into the results popup, which fires once the game is back in the menus (the same path as today). A card never draws in a menu. *(Claude's call: the gate stays strict, because firing on a provisional result is the one thing Brad ruled out.)*
+- **Restart after the race has settled:** the race stays counted, because it finished and was classified. A restart before it settles throws the attempt away, as before. *(Claude's call.)*
+- **Correction:** `session.end` reads the result again. If it differs, the record is corrected, the trophies are worked out again, and any unlock that no longer holds is removed from `trophies.csv`, with a log line. A card that was already shown can't be taken back, but the cabinet stays truthful. That's rare: the game applies penalties before the field is classified. *(Claude's call, from the "never award wrongly" anti-goal.)*
 - **What it shows:** a small `TROPHY UNLOCKED` label, the trophy's icon, its name and its one-line description. Several unlocks queue, one card each, 4.5 s apiece. The card swipes in from the right over 250 ms (ease-out) and swipes back out.
 - **Where:** a default slot in the lower right of the screen, clear of the celebration's own titles.
 - **Look:** the style of Teammate Tracker 2.0's Native card. Its fonts come from the game's `ui_package`: Formula1 TV bold for the name and Formula1 display regular for the rest. Panel colours, red accent bar and corner treatment follow that card. Card code (drawing, fonts, the swipe easing) is reused from Teammate Tracker 2.0.1.
@@ -46,14 +48,16 @@ Approach A (chosen): a new screen in `flow_options` with:
 
 Each tile shows its icon:
 
-- **Unlocked:** lit, in white on the game's dark tile.
+- **Unlocked:** lit: a white glyph inside a ring in its tier colour, on the game's dark tile.
 - **Locked:** a dim version.
 - **Counters:** a thin progress bar if the grid allows it; otherwise the side panel shows the progress.
 
 Sections, in order: WINS, PERFECTION, PLACES, MILESTONES, RIVALS, CAREER, SEASONS, HALL OF FAME.
 
+- **Season tiles on a screen that is built once:** the screen has 24 SEASONS slots. A slot with no season behind it is hidden (its `_shown` leaf is false). The installed seasons fill the slots newest first. If more than 24 are installed, the rest still count towards Time Traveller, the log names them, and the section's footer row says "+N more". Each slot uses one generic season icon in three states (dim, lit, gold), with its year in a text leaf. No art is drawn for a specific year. *(Claude's call.)*
+- **Title badge:** it counts the 30 fixed trophies ("14 / 30"). The SEASONS header carries its own count ("SEASONS  6 / 19 WON"). *(Claude's call.)*
 - **Built like the current screen:** copied from a stock screen that already lays out image tiles. A Python build script, checked with the launcher's `check::screens` and `check::ui_edit` (0 hard findings). Data from `view_model_data.hud_tc_*` leaves.
-- **Icons:** images added as `ui.texture_slice` records in `home_screen.tiles_solo_6x6`, the one core-grown array meant for tile art. Each trophy gets a lit and a dim slice.
+- **Icons:** images added as `ui.texture_slice` records in `home_screen.tiles_solo_6x6`, the one core-grown array meant for tile art. Each trophy gets a lit and a dim slice. The tier tint (bronze, silver or gold) is baked into the lit slice, with white for the glyph and the tier colour for the ring, so no tint binding is needed. The season icon has three slices. That makes 30×2 + 3 = 63 slices. *(Claude's call.)*
 - **Spike first (throwaway, before the plan's real screen task):** on Brad's PC, prove two things:
   1. a copied stock grid screen renders our tiles;
   2. a tile's image can switch between two slices from a native leaf, or two stacked images can switch with a bool leaf.
@@ -71,7 +75,11 @@ A SEASONS section with one tile per season the player has installed, labelled wi
   - the year of each Grand Prix season box;
   - the stock game's own season.
   No pack names or ids appear in the code or the text.
-- **Grand Prix season year:** a second launcher PR adds a read call to `swofty/era.hpp`, `era::selected()`, returning the box picked on the era picker (its entrant list, title key and `order`, which is the year). Until that ships, Grand Prix wins count in season tiles only for the stock season, and careers count by year. If the PR is refused, it stays that way and the README says so.
+- **Grand Prix season year (no launcher PR needed):** the builder check found that the launcher already exposes it.
+  - **An addon season box:** the context's `content().id` names the package. `content::packages.get(id)->season` is its year. These are typed registry reads, and the core does the same when a box activates.
+  - **A stock box:** it has no package. The stock 2026 box runs under the game's own `f1_26` setup mode, and every other stock box is the game's own season (2025). This reads the session's setup mode with a `setup_mode("f1_26")`-scoped `session.start` handler. Both names are the base game's own, not a pack's.
+  - **Careers:** they use `career()->year`, as today.
+  - **Unknown:** if none of these gives a year, the race counts for everything except season tiles, and the log says why.
 - Season tiles don't count towards Hall of Fame: players have different seasons installed.
 - Time Traveller (win in five different seasons) stays and reads the same season identity.
 
@@ -101,7 +109,8 @@ The 25 trophies' rules, the storage (`races.csv` gains `others_out` for Survivor
 4. **Unlock moment: the card at the line: rejected.** The result is provisional at the line.
 5. **Unlock moment: the card on final result: chosen.**
 6. **Grand Prix season year:**
-   - a launcher API, `era::selected()`: chosen;
+   - the content registry plus the setup mode (already in the launcher): chosen after the builder check;
+   - a new launcher API, `era::selected()`: dropped, because it isn't needed;
    - working out the year from the content id's text: rejected, because it's pack names by the back door;
    - Instant Race's memory offsets: rejected, because they're not bindings-only.
 
@@ -119,13 +128,14 @@ The 25 trophies' rules, the storage (`races.csv` gains `others_out` for Survivor
   1. the spike (2 minutes);
   2. one won 1-lap race with a dev switch, to see the card;
   3. the screen with `dev_preview.txt`;
-  4. once the era PR ships, one Grand Prix race on a season box.
+  4. one Grand Prix race on a non-stock season box, if one is installed, to check the season line in the log.
 
 ## Left to the builder
 
 - Which stock grid screen to copy.
 - How tiles bind (an image string or stacked bool images).
 - Icon drawing (cairo, 256 px, flat white glyphs matching F1 25's menu icons) and the dim variant.
+- The 24-slot cap, if the grid's page size suggests a better number.
 - The card's exact geometry and colours, taken from Teammate Tracker 2.0's Native card.
 - The default slot rect.
 - The era PR's API shape, following `swofty/era.hpp`'s existing style.
