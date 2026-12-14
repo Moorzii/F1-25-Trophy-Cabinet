@@ -176,3 +176,42 @@ TEST(cabinet_stays_open_through_its_own_sub_routes)
     o.route("back");
     CHECK(!o.open());
 }
+
+// tc12 PC test: keyboard without focus (key down states, our own repeat) and mouse clicks.
+TEST(key_repeat_fires_on_press_then_repeats)
+{
+    tc::KeyRepeat r;
+    CHECK(r.step(true, 0.0));    // pressed
+    CHECK(!r.step(true, 0.3));   // held, before the 0.4 s delay
+    CHECK(r.step(true, 0.41));   // first repeat
+    CHECK(!r.step(true, 0.45));
+    CHECK(r.step(true, 0.51));   // then every 90 ms
+    CHECK(!r.step(false, 0.6));  // released
+    CHECK(r.step(true, 0.7));    // pressed again
+}
+
+TEST(cabinet_hit_test_sections_cards_and_scroll)
+{
+    std::vector<tc::SeasonTile> seasons;
+    for (int y = 2026; y >= 2008; y--)
+        seasons.push_back({y, false, false});
+    tc::Cabinet c = tc::build_cabinet(cab::board({}), {}, seasons, false);
+    tc::CabNav n;
+    // 1920x1080: the design units are pixels
+    auto h = tc::cabinet_hit(1920, 1080, c, n, 200, 260); // the WINS row
+    CHECK(h.kind == tc::CabHit::section && h.index == 0);
+    h = tc::cabinet_hit(1920, 1080, c, n, 200, 820); // the SEASONS row
+    CHECK(h.kind == tc::CabHit::section && h.index == 7);
+    h = tc::cabinet_hit(1920, 1080, c, n, 470 + 212 + 50, 292 + 100); // second card of WINS
+    CHECK(h.kind == tc::CabHit::card && h.index == 1);
+    h = tc::cabinet_hit(1920, 1080, c, n, 1000, 1000); // nothing there
+    CHECK(h.kind == tc::CabHit::none);
+    n.section(-1, 8); // SEASONS: 19 cards, 3 rows visible
+    h = tc::cabinet_hit(1920, 1080, c, n, 890, 900); // MORE BELOW
+    CHECK(h.kind == tc::CabHit::scroll && h.index == 1);
+    h = tc::cabinet_hit(1920, 1080, c, n, 470 + 50, 292 + 196 + 50); // row 1, column 0 -> card 4
+    CHECK(h.kind == tc::CabHit::card && h.index == 4);
+    // on a 2560x1080 ultrawide the 16:9 area is centred: x offset (2560 - 1920) / 2
+    h = tc::cabinet_hit(2560, 1080, c, n, 320 + 200, 260);
+    CHECK(h.kind == tc::CabHit::section && h.index == 0);
+}

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <span>
 #include <string>
 #include <string_view>
@@ -230,6 +231,99 @@ public:
 
 private:
     bool open_ = false;
+};
+
+// ---- layout, shared by the drawing and the mouse (design units: 1920x1080 in the screen's 16:9 area) ----
+
+namespace cabl {
+inline constexpr float kSecX = 96, kSecY = 236, kSecW = 340, kSecH = 72, kSecStep = 80;
+inline constexpr float kGridX = 470, kGridY = 292, kGridBottom = 868, kTileW = 196, kTileGap = 16;
+inline constexpr float kTrophyCardH = 236, kSeasonCardH = 176, kRowGap = 20;
+inline constexpr float kMoreX = 890, kMoreAboveY = 278, kMoreBelowY = 902; // the scroll markers' centres
+
+inline int visible_rows(bool seasons)
+{
+    float h = seasons ? kSeasonCardH : kTrophyCardH;
+    return std::max(1, int((kGridBottom - kGridY + kRowGap) / (h + kRowGap)));
+}
+
+// The 16:9 area the game draws its menus in, and its scale.
+struct Area {
+    float ox, oy, s;
+};
+inline Area area(float sw, float sh)
+{
+    float aw = sw, ah = sh;
+    if (sh > 0 && sw / sh > 16.f / 9.f)
+        aw = sh * 16.f / 9.f;
+    else
+        ah = sw * 9.f / 16.f;
+    return {(sw - aw) / 2, (sh - ah) / 2, ah / 1080.f};
+}
+} // namespace cabl
+
+// What the mouse is over.
+struct CabHit {
+    enum Kind { none, section, card, scroll } kind = none;
+    int index = 0; // the section or card index; scroll: -1 up, 1 down
+};
+
+inline CabHit cabinet_hit(float sw, float sh, const Cabinet &c, const CabNav &n, float mx, float my)
+{
+    using namespace cabl;
+    CabHit h;
+    if (c.sections.empty() || sh <= 0)
+        return h;
+    Area a = area(sw, sh);
+    float x = (mx - a.ox) / a.s, y = (my - a.oy) / a.s;
+    for (int i = 0; i < int(c.sections.size()); i++) {
+        float sy = kSecY + float(i) * kSecStep;
+        if (x >= kSecX && x < kSecX + kSecW && y >= sy && y < sy + kSecH)
+            return {CabHit::section, i};
+    }
+    const CabSection &s = c.sections[std::clamp(n.section_index, 0, int(c.sections.size()) - 1)];
+    const float ch = s.seasons ? kSeasonCardH : kTrophyCardH;
+    const int rows = visible_rows(s.seasons), total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
+    for (int i = n.top_row * CabNav::kCols; i < int(s.cards.size()); i++) {
+        int row = i / CabNav::kCols - n.top_row;
+        if (row >= rows)
+            break;
+        float cx = kGridX + float(i % CabNav::kCols) * (kTileW + kTileGap), cy = kGridY + float(row) * (ch + kRowGap);
+        if (x >= cx && x < cx + kTileW && y >= cy && y < cy + ch)
+            return {CabHit::card, i};
+    }
+    auto near_marker = [&](float my_) { return std::abs(x - kMoreX) < 120 && std::abs(y - my_) < 18; };
+    if (n.top_row > 0 && near_marker(kMoreAboveY))
+        return {CabHit::scroll, -1};
+    if (n.top_row + rows < total_rows && near_marker(kMoreBelowY))
+        return {CabHit::scroll, 1};
+    return h;
+}
+
+// A held key's presses: one when it goes down, then after 0.4 s one every 90 ms (as the overlay repeats the d-pad).
+class KeyRepeat {
+public:
+    bool step(bool down, double now_s)
+    {
+        if (!down) {
+            held_ = false;
+            return false;
+        }
+        if (!held_) {
+            held_ = true;
+            next_ = now_s + 0.4;
+            return true;
+        }
+        if (now_s + 1e-9 >= next_) {
+            next_ = now_s + 0.09;
+            return true;
+        }
+        return false;
+    }
+
+private:
+    bool held_ = false;
+    double next_ = 0;
 };
 
 } // namespace tc

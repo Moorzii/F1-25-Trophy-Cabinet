@@ -62,7 +62,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc12";
+constexpr const char *kVersion = "v1.0.0-tc13";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -577,24 +577,46 @@ void paint_cabinet(SwoftyPaint *p)
     }
     int count = int(cab->sections.size());
     auto in = ov::input(p);
-    const uint32_t up = SWOFTY_PAD_UP, down = SWOFTY_PAD_DOWN, left = SWOFTY_PAD_LEFT, right = SWOFTY_PAD_RIGHT;
+    float w = 0, h = 0;
+    ov::size(p, &w, &h);
+    // Keys: without focus the overlay gives key states, not typed repeats, so repeats are made here.
+    static tc::KeyRepeat k_left, k_right, k_up, k_down, k_next, k_prev;
+    double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     bool shift = in.key_down(VK_SHIFT);
-    if (in.pad_hit(SWOFTY_PAD_RB) || (in.key_typed(VK_TAB) && !shift) || in.key_typed(VK_NEXT))
+    bool next = k_next.step((in.key_down(VK_TAB) && !shift) || in.key_down(VK_NEXT) || in.key_down('E'), now);
+    bool prev = k_prev.step((in.key_down(VK_TAB) && shift) || in.key_down(VK_PRIOR) || in.key_down('Q'), now);
+    bool l = k_left.step(in.key_down(VK_LEFT) || in.key_down('A'), now);
+    bool r = k_right.step(in.key_down(VK_RIGHT) || in.key_down('D'), now);
+    bool u = k_up.step(in.key_down(VK_UP) || in.key_down('W'), now);
+    bool d = k_down.step(in.key_down(VK_DOWN) || in.key_down('S'), now);
+    if (in.pad_hit(SWOFTY_PAD_RB) || next)
         nav.section(1, count);
-    if (in.pad_hit(SWOFTY_PAD_LB) || (in.key_typed(VK_TAB) && shift) || in.key_typed(VK_PRIOR))
+    if (in.pad_hit(SWOFTY_PAD_LB) || prev)
         nav.section(-1, count);
     const tc::CabSection &sec = cab->sections[std::clamp(nav.section_index, 0, count - 1)];
     int rows = tc::cabinet_visible_rows(sec), cards = int(sec.cards.size());
-    if (in.pad_hit(left) || in.key_typed(VK_LEFT))
+    if (in.pad_hit(SWOFTY_PAD_LEFT) || l)
         nav.move(-1, 0, cards, rows);
-    if (in.pad_hit(right) || in.key_typed(VK_RIGHT))
+    if (in.pad_hit(SWOFTY_PAD_RIGHT) || r)
         nav.move(1, 0, cards, rows);
-    if (in.pad_hit(up) || in.key_typed(VK_UP))
+    if (in.pad_hit(SWOFTY_PAD_UP) || u)
         nav.move(0, -1, cards, rows);
-    if (in.pad_hit(down) || in.key_typed(VK_DOWN))
+    if (in.pad_hit(SWOFTY_PAD_DOWN) || d)
         nav.move(0, 1, cards, rows);
-    float w = 0, h = 0;
-    ov::size(p, &w, &h);
+    // The mouse: a click picks a section or a card, or scrolls on the MORE markers; the wheel scrolls when the
+    // overlay gives it (it does only to an addon holding focus, which the cabinet doesn't take).
+    if (in.clicked(ov::mouse::left) && in.x >= 0) {
+        tc::CabHit hit = tc::cabinet_hit(w, h, *cab, nav, in.x, in.y);
+        if (hit.kind == tc::CabHit::section && hit.index != nav.section_index)
+            nav.section(hit.index - nav.section_index, count);
+        else if (hit.kind == tc::CabHit::card)
+            nav.move((hit.index % tc::CabNav::kCols) - (nav.card % tc::CabNav::kCols),
+                     (hit.index / tc::CabNav::kCols) - (nav.card / tc::CabNav::kCols), cards, rows);
+        else if (hit.kind == tc::CabHit::scroll)
+            nav.move(0, hit.index * rows, cards, rows);
+    }
+    if (in.wheel != 0)
+        nav.move(0, in.wheel > 0 ? -1 : 1, cards, rows);
     tc::CardRes res{g_bold_ok ? std::string_view("tc_bold") : std::string_view(),
                     g_reg_ok ? std::string_view("tc_reg") : std::string_view(), true};
     tc::draw_cabinet(p, w, h, *cab, nav, res, g_cab_icons);

@@ -23,15 +23,7 @@ namespace ov = swofty::overlay;
 
 inline constexpr uint32_t kRed = 0xE10600FFu, kSubText = 0xA5ACBAFFu, kDesc = 0xE1E4EBFFu;
 inline constexpr uint32_t kPanel = 0x121620F0u, kPanelSoft = 0x1216208Cu, kRow = 0x19212EF4u, kTrack = 0xFFFFFF1Fu;
-inline constexpr float kCardW = 196, kCardGap = 16;
-inline constexpr float kTrophyCardH = 236, kSeasonCardH = 176;
-inline constexpr float kGridX = 470, kGridY = 292, kGridBottom = 868;
-
-inline int visible_rows(bool seasons)
-{
-    float h = seasons ? kSeasonCardH : kTrophyCardH;
-    return std::max(1, int((kGridBottom - kGridY + 20) / (h + 20)));
-}
+using namespace cabl; // the layout the mouse shares (cabinet_model.hpp)
 
 struct Frame {
     ov::Paint *p;
@@ -142,7 +134,7 @@ inline void header(const Frame &F, const Cabinet &c)
 inline void sections(const Frame &F, const Cabinet &c, int selected)
 {
     using namespace ov::align;
-    float y = 236;
+    float y = kSecY;
     for (int i = 0; i < int(c.sections.size()); i++) {
         const CabSection &s = c.sections[i];
         bool sel = i == selected;
@@ -153,14 +145,14 @@ inline void sections(const Frame &F, const Cabinet &c, int selected)
         text(F, 416, y + 32, std::to_string(s.got) + " / " + std::to_string(s.total), 19, sel ? 0xFFFFFFFFu : kSubText,
              false, right);
         bar(F, 120, y + 50, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
-        y += 80;
+        y += kSecStep;
     }
 }
 
 inline void card(const Frame &F, const CabCard &k, float x, float y, bool seasons, bool focused, bool icon_ok)
 {
     using namespace ov::align;
-    const float w = kCardW, h = seasons ? kSeasonCardH : kTrophyCardH;
+    const float w = kTileW, h = seasons ? kSeasonCardH : kTrophyCardH;
     rect(F, x, y, w, h, k.lit ? kRow : 0x121620BFu);
     if (k.lit)
         rect(F, x, y, w, 4, seasons && k.tier != Tier::gold ? 0xFFFFFFFFu : tier_rgba(k.tier));
@@ -194,15 +186,15 @@ inline void grid(const Frame &F, const CabSection &s, const CabNav &n, bool icon
         int row = i / CabNav::kCols - n.top_row;
         if (row >= rows)
             break;
-        float x = kGridX + float(i % CabNav::kCols) * (kCardW + kCardGap);
-        float y = kGridY + float(row) * (h + 20);
+        float x = kGridX + float(i % CabNav::kCols) * (kTileW + kTileGap);
+        float y = kGridY + float(row) * (h + kRowGap);
         card(F, s.cards[i], x, y, s.seasons, i == n.card, icons_ok);
     }
     int total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
     if (n.top_row > 0)
-        text(F, 890, 284, "MORE ABOVE", 15, kSubText, false, center);
+        text(F, kMoreX, kMoreAboveY + 3, "MORE ABOVE  (CLICK)", 15, kSubText, false, center);
     if (n.top_row + rows < total_rows)
-        text(F, 890, kGridBottom + 34, "MORE BELOW", 15, kSubText, false, center);
+        text(F, kMoreX, kMoreBelowY + 6, "MORE BELOW  (CLICK)", 15, kSubText, false, center);
 }
 
 inline void details(const Frame &F, const CabSection &s, const CabCard &k, bool icon_ok)
@@ -240,7 +232,7 @@ inline void hints(const Frame &F)
     using namespace ov::align;
     // to the left of the host screen's own Back prompt
     float x = 1640;
-    for (auto [key, label] : {std::pair<const char *, const char *>{"LB  RB", "SECTION"}, {"ARROWS", "MOVE"}}) {
+    for (auto [key, label] : {std::pair<const char *, const char *>{"LB RB  TAB", "SECTION"}, {"ARROWS", "MOVE"}}) {
         float w = text(F, x, 1050, label, 20, 0xFFFFFFFFu, false, right);
         ov::TextStyle t;
         t.size = 15 * F.s;
@@ -257,7 +249,7 @@ inline void hints(const Frame &F)
 } // namespace cabd
 
 // Visible rows of cards for a section, for CabNav::move.
-inline int cabinet_visible_rows(const CabSection &s) { return cabd::visible_rows(s.seasons); }
+inline int cabinet_visible_rows(const CabSection &s) { return cabl::visible_rows(s.seasons); }
 
 // The whole cabinet on a sw x sh screen. icons_ok: the icon images are loaded.
 inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Cabinet &c, const CabNav &n,
@@ -265,13 +257,8 @@ inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Ca
 {
     if (c.sections.empty() || sw <= 0 || sh <= 0)
         return;
-    float aw = sw, ah = sh; // the 16:9 area the game draws its menus in
-    if (sw / sh > 16.f / 9.f)
-        aw = sh * 16.f / 9.f;
-    else
-        ah = sw * 9.f / 16.f;
-    cabd::Frame F{p, (sw - aw) / 2, (sh - ah) / 2, ah / 1080.f, res.bold,
-                  res.regular.empty() ? res.bold : res.regular};
+    cabl::Area a = cabl::area(sw, sh); // the 16:9 area the game draws its menus in
+    cabd::Frame F{p, a.ox, a.oy, a.s, res.bold, res.regular.empty() ? res.bold : res.regular};
     int si = std::clamp(n.section_index, 0, int(c.sections.size()) - 1);
     const CabSection &s = c.sections[si];
     // a soft dark wash over the host screen's background, as the game's own panels sit on it
