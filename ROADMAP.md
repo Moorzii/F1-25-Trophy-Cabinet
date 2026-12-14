@@ -48,7 +48,7 @@
 
 ## Next session: start here (14 Dec, redesign)
 
-1. Brad: BUILD_TEST.bat (tc8), launcher off/on (swofty.json, hud and screen changed). Check 1: the cabinet (DEV_PREVIEW_ON for everything lit): rows, icons, tags, details, SEASONS row with 19 slots shown and 5 hidden, move left/right along SEASONS to its end, Back to the main menu. Check 2: DEV_ANY_LENGTH_ON, win a 1-lap race, watch for the card over the celebration (log: `card slot: found`, `gate: the result is final`, `card: ... on screen`).
+1. Brad: BUILD_TEST.bat (tc9), launcher off/on (swofty.json, hud and screen changed). Check 1: the cabinet (DEV_PREVIEW_ON for everything lit): rows, icons, tags, details, SEASONS (the last row, under HALL OF FAME) with 19 slots shown and 5 hidden, move right along SEASONS to its end and down from HALL OF FAME, Back to the main menu. Check 2: DEV_ANY_LENGTH_ON, win a 1-lap race, watch for the card over the celebration (log: `card slot: found`, `gate: the result is final`, `card: ... on screen`).
 2. If an empty season slot shows or traps the focus: make the slots always shown (fallback in the spec).
 3. Then the final whole-branch review, Tasks 11–12 (release build, zip, notes, repo: ask Brad before creating it, descriptions), and delete `_to_delete/` on the PC.
 
