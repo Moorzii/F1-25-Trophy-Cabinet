@@ -124,9 +124,12 @@ inline void header(const Frame &F, const Cabinet &c)
     using namespace ov::align;
     text(F, 96, 128, "TROPHY CABINET", 46, 0xFFFFFFFFu, true);
     text(F, 96, 166, "Your offline achievements, earned on track.", 20, kSubText, false);
-    text(F, 1824, 128, std::to_string(c.unlocked) + " / " + std::to_string(c.total), 46, 0xFFFFFFFFu, true, right);
-    text(F, 1824, 166, "TROPHIES", 18, kSubText, true, right);
-    float x = 1190; // bronze, silver, gold, left of the total
+    // the total and its label on one line, clear of the top-right corner (another addon's main-menu button can sit
+    // there)
+    float tw = text(F, 1824, 128, std::to_string(c.unlocked) + " / " + std::to_string(c.total), 46, 0xFFFFFFFFu, true,
+                    right);
+    text(F, 1824 - tw - 14, 126, "TROPHIES", 18, kSubText, true, right);
+    float x = 1150; // bronze, silver, gold, left of the total
     for (Tier t : {Tier::bronze, Tier::silver, Tier::gold}) {
         ov::circle_outline(F.p, F.X(x), F.Y(120), F.L(11), F.L(4), tier_rgba(t));
         text(F, x + 18, 128, std::to_string(c.tier_got[int(t)]) + "/" + std::to_string(c.tier_total[int(t)]), 22,
@@ -272,7 +275,9 @@ inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Ca
     int si = std::clamp(n.section_index, 0, int(c.sections.size()) - 1);
     const CabSection &s = c.sections[si];
     // a soft dark wash over the host screen's background, as the game's own panels sit on it
-    swofty::overlay::rect(p, 0, 0, sw, sh, 0x06080CB4u);
+    // (only above the footer: the host screen's own Back prompt stays as the game draws it)
+    swofty::overlay::rect(p, 0, 0, sw, F.Y(1000), 0x06080CB4u);
+    swofty::overlay::rect(p, 0, F.Y(1000), sw, F.L(10), 0x06080C5Au);
     cabd::header(F, c);
     cabd::sections(F, c, si);
     if (!s.cards.empty()) {

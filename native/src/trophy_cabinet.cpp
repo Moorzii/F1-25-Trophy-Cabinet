@@ -62,7 +62,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc11";
+constexpr const char *kVersion = "v1.0.0-tc12";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -517,6 +517,11 @@ void publish_cabinet()
     s.screen_dirty = false;
     bool preview = dev_switch(kDevPreview);
     auto tiles = tc::season_tiles(s.races, s.facts, s.installed_years, false);
+    if (preview) // every other season lit, every fourth gold
+        for (size_t k = 0; k < tiles.size(); k++) {
+            tiles[k].won = tiles[k].won || k % 2 == 0;
+            tiles[k].title = tiles[k].title || k % 4 == 0;
+        }
     auto cab = std::make_shared<tc::Cabinet>(tc::build_cabinet(s.progress, s.unlocks, tiles, preview));
     if (detailed_log || preview)
         tlog("cabinet: %d / %d trophies, seasons %d / %d won%s", cab->unlocked, cab->total, cab->sections.back().got,
