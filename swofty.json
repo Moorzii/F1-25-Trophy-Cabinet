@@ -14,7 +14,7 @@
   ],
   "compat": {
     "game": "f1_25",
-    "launcher": ">=1.10.109",
+    "launcher": ">=1.11.14",
     "platforms": [
       "steam"
     ]
