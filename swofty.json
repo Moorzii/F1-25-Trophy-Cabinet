@@ -65,6 +65,9 @@
     }
   ],
   "operations": {
+    "hud": [
+      "hud/slots.json"
+    ],
     "native": [
       {
         "dll": "native/trophy_cabinet.dll",

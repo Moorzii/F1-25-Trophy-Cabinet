@@ -58,7 +58,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc6";
+constexpr const char *kVersion = "v1.0.0-tc7";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -475,7 +475,17 @@ void paint(SwoftyPaint *p, void *)
     float w = 0, h = 0;
     ov::size(p, &w, &h);
     hs::Placement at;
-    if (hs::get(kCardSlot, w, h, at) != hs::Result::ok || !at.visible)
+    hs::Result got = hs::get(kCardSlot, w, h, at); // no_slot still gives the default placement
+    static hs::Result logged = hs::Result::unavailable;
+    static bool first = true;
+    if (first || got != logged) {
+        first = false;
+        logged = got;
+        tlog("card slot: %s (x %.0f y %.0f w %.0f h %.0f, %s)",
+             got == hs::Result::ok ? "found" : got == hs::Result::no_slot ? "no hud.slot record: default place" : "unavailable",
+             at.x, at.y, at.w, at.h, at.visible ? "shown" : "switched off");
+    }
+    if (!at.visible || at.w <= 0 || at.h <= 0)
         return;
     CardPaint v;
     {
@@ -535,7 +545,7 @@ void publish_screen()
     sc.L.set(sc.about, tc::about_text(unlocked, latest_id, latest_date));
     sc.L.flush();
     if (detailed_log || preview)
-        tlog("screen: %d / 25 published%s", unlocked, preview ? " (dev preview: everything shown unlocked)" : "");
+        tlog("screen: %d / %zu published%s", unlocked, tc::kTrophyCount, preview ? " (dev preview: everything shown unlocked)" : "");
 }
 
 // ---- careers -----------------------------------------------------------------------------------------------
