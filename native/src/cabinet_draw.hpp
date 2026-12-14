@@ -163,7 +163,24 @@ inline void card(const Frame &F, const CabCard &k, float x, float y, bool season
              false, center);
     } else {
         icon(F, k.icon, x + (w - 128) / 2, y + 22, 128, k.lit ? 1.f : 0.55f, icon_ok);
-        text_fit(F, x + w / 2, y + 180, k.name, 18, w - 20, k.lit ? 0xFFFFFFFFu : 0xFFFFFF99u, true, center);
+        // a long name wraps onto two lines at its middle space rather than shrinking to a whisper
+        ov::TextStyle t;
+        t.size = 18 * F.s;
+        t.font = F.bold;
+        float nw = 0, nh = 0;
+        ov::measure(F.p, t, k.name, &nw, &nh);
+        size_t sp = k.name.find(' ');
+        uint32_t ink = k.lit ? 0xFFFFFFFFu : 0xFFFFFF99u;
+        if (nw > (w - 20) * F.s && sp != std::string::npos) {
+            size_t mid = k.name.size() / 2, best = sp;
+            for (size_t i = 0; i < k.name.size(); i++)
+                if (k.name[i] == ' ' && (i > mid ? i - mid : mid - i) < (best > mid ? best - mid : mid - best))
+                    best = i;
+            text_fit(F, x + w / 2, y + 168, k.name.substr(0, best), 17, w - 20, ink, true, center);
+            text_fit(F, x + w / 2, y + 188, k.name.substr(best + 1), 17, w - 20, ink, true, center);
+        } else {
+            text_fit(F, x + w / 2, y + 180, k.name, 18, w - 20, ink, true, center);
+        }
         if (k.frac >= 0 && !k.lit) {
             bar(F, x + 28, y + 196, w - 56, 4, k.frac, 0xC8C8D2FFu);
             text(F, x + w / 2, y + 222, k.status, 15, kSubText, false, center);

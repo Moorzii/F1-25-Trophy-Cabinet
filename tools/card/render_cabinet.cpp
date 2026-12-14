@@ -70,7 +70,8 @@ int main(int argc, char **argv)
     cairo_surface_t *s1 = frame_with(bg);
     cairo_t *c1 = cairo_create(s1);
     tc::CabNav n;
-    n.move(3, 0, 7, 2);
+    n.section(5, 8); // CAREER: CONSTRUCTORS' CHAMPION wraps
+    n.move(0, 1, 5, 2);
     tc::draw_cabinet(c1, 1920, 1080, cab, n, res, true);
     cairo_surface_write_to_png(s1, argv[1]);
 
