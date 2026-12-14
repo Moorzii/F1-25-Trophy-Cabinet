@@ -62,7 +62,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc10";
+constexpr const char *kVersion = "v1.0.0-tc11";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -1200,8 +1200,12 @@ SWOFTY_ON_LOAD
     // the cabinet's host screen: our route opens it, any other route (its Back) closes it
     check("ui.route.open", ev::on<swofty::ui::events::RouteOpen>().after(
                                [](const swofty::ui::events::RouteOpen &e, const ev::Context &) {
+                                   static tc::CabinetOpen state;
                                    bool was = g_cab_open;
-                                   bool now = e.route() == tc::CabinetOpen::kRoute;
+                                   if (!was)
+                                       state.close(); // a session start closed it meanwhile
+                                   state.route(e.route());
+                                   bool now = state.open();
                                    g_cab_open = now;
                                    if (now != was)
                                        tlog("cabinet %s (route %.*s)", now ? "opened" : "closed",

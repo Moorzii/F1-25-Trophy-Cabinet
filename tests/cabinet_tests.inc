@@ -163,3 +163,16 @@ TEST(cabinet_closes_on_any_other_route)
     o.session_start();
     CHECK(!o.open());
 }
+
+// tc10 PC test: opening runs fe_home's "close" sub-route right after ours; that must not close the cabinet.
+TEST(cabinet_stays_open_through_its_own_sub_routes)
+{
+    tc::CabinetOpen o;
+    o.route("open_trophy_cabinet");
+    o.route("close");         // fe_home closes
+    o.route("open");          // our screen opens
+    o.route("open_no_input");
+    CHECK(o.open());
+    o.route("back");
+    CHECK(!o.open());
+}

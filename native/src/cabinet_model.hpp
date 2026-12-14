@@ -210,12 +210,20 @@ struct CabNav {
     }
 };
 
-// Whether the cabinet is open: our route opens it, any other route closes it (Back runs the screen's own), and so
-// does a session start.
+// Whether the cabinet is open: our route opens it, Back or any other named route closes it, and so does a session
+// start.
 class CabinetOpen {
 public:
     static constexpr std::string_view kRoute = "open_trophy_cabinet";
-    void route(std::string_view r) { open_ = r == kRoute; }
+    // Opening runs our route, then the generic sub-routes of a screen change (fe_home's close, our screen's open);
+    // those never close it. Back (our screen's back) or any other named route does.
+    void route(std::string_view r)
+    {
+        if (r == kRoute)
+            open_ = true;
+        else if (r != "open" && r != "open_no_input" && r != "close")
+            open_ = false;
+    }
     void session_start() { open_ = false; }
     void close() { open_ = false; }
     bool open() const { return open_; }
