@@ -144,7 +144,23 @@ public:
         begun_ = true;
     }
 
-    void restart() { restarted_ = true; }
+    // A restart throws the attempt away, unless the result was already final (the race finished and was
+    // classified; the restart comes from the results screen).
+    void restart()
+    {
+        if (!final_)
+            restarted_ = true;
+    }
+    void mark_final() { final_ = true; }
+
+    // Rivals whose last status reading is out of the race: DNF, DSQ, not classified or retired.
+    int others_out() const
+    {
+        int n = 0;
+        for (const auto &[v, st] : others_status_)
+            n += st >= 4 && st <= 7;
+        return n;
+    }
 
     std::optional<LapLed> frame(const SessionSnap &s)
     {
@@ -174,6 +190,8 @@ public:
                 me = &c;
             else if (s.hud_visible && c.racer && !c.ai_driving)
                 other_human_ = true;
+            if (c.vehicle != uint32_t(s.player) && c.racer && c.result_status && *c.result_status >= 2)
+                others_status_[c.vehicle] = *c.result_status;
             if (ctx_.teammate_vehicle && c.vehicle == *ctx_.teammate_vehicle) {
                 if (c.position && *c.position > 0)
                     mate_pos_ = *c.position;
@@ -294,6 +312,12 @@ public:
         else
             r.beat_teammate = mate_pos_ > 0 && r.finish_pos < mate_pos_ ? 'y' : 'n';
         r.length_km = length_m() / 1000.f;
+        r.others_out = others_out();
+        // the counter reaching the last lap's number starts the last lap: that sample is the position at the
+        // end of the second-to-last lap
+        if (total_laps_ && *total_laps_ >= 2)
+            if (auto it = samples_.find(int(*total_laps_)); it != samples_.end())
+                r.p_penultimate = it->second.position;
 
         char line[256];
         std::snprintf(line, sizeof line,
@@ -366,6 +390,8 @@ private:
     }
 
     Context ctx_;
+    std::map<uint32_t, uint8_t> others_status_;
+    bool final_ = false;
     bool begun_ = false, restarted_ = false, time_trial_ = false, player_changed_ = false;
     bool other_human_ = false, had_player_ = false;
     uint32_t type_ = 0;

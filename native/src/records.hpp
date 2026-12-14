@@ -31,6 +31,8 @@ struct RaceRecord {
     char beat_teammate = '-'; // 'y', 'n' or '-'
     int lowest_pos = 0;
     float length_km = 0;
+    int others_out = -1;  // rivals who didn't finish (DNF, DSQ, NC, retired); -1: unknown (version 1)
+    int p_penultimate = 0; // your position at the end of the second-to-last lap; 0: unknown
 };
 
 struct LapLed {

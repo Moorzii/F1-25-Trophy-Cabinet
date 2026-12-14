@@ -452,3 +452,99 @@ TEST(simulated_race_not_counted)
     t.frame(trk::snap(3, 0, 3));
     CHECK(trk::why(t.settle(), tc::NotCounted::not_driven));
 }
+
+// Redesign Task 2: restart after the final result, rivals out, and the position a lap from the end.
+TEST(restart_after_final_keeps_race)
+{
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    trk::drive(t, {1, 1, 1});
+    t.mark_final();
+    t.restart();
+    CHECK(trk::rec(t.settle()) != nullptr);
+
+    tc::RaceTracker u;
+    u.begin(trk::ctx());
+    trk::drive(u, {1, 1, 1});
+    u.restart();
+    CHECK(trk::why(u.settle(), tc::NotCounted::restarted));
+}
+
+TEST(others_out_counts_dnf_dsq_nc_ret)
+{
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    tc::SessionSnap s = trk::snap(1, 0);
+    t.frame(s);
+    tc::SessionSnap end = trk::snap(1, 1, 3);
+    uint8_t st[] = {3, 4, 5, 6, 7, 3};
+    end.cars.resize(1);
+    for (uint32_t i = 0; i < 6; i++) {
+        tc::CarSnap c = trk::car(10 + i, int(i) + 2, 1);
+        c.result_status = st[i];
+        end.cars.push_back(c);
+    }
+    t.frame(end);
+    auto r = trk::rec(t.settle());
+    CHECK(r && r->others_out == 4);
+    CHECK(t.others_out() == 4);
+}
+
+TEST(others_out_keeps_last_reading)
+{
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    tc::SessionSnap a = trk::snap(1, 0);
+    a.cars[2].result_status = 4; // the rival retires mid-race
+    t.frame(a);
+    tc::SessionSnap end = trk::snap(1, 1, 3);
+    end.cars[2].result_status.reset(); // no reading on the last frame
+    t.frame(end);
+    CHECK(t.others_out() == 1);
+}
+
+TEST(p_penultimate_is_position_a_lap_from_the_end)
+{
+    // 5 laps: the counter reaching 5 starts the last lap, so that sample is the position at the end of lap 4
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    int pos[] = {1, 1, 2, 1, 3, 1};
+    for (int lap = 0; lap <= 5; lap++) {
+        tc::SessionSnap s = trk::snap(pos[lap], lap);
+        s.total_laps = 5;
+        s.track_length_m = 20000.f;
+        t.frame(s);
+    }
+    tc::SessionSnap end = trk::snap(1, 5, 3);
+    end.total_laps = 5;
+    end.track_length_m = 20000.f;
+    t.frame(end);
+    auto r = trk::rec(t.settle());
+    CHECK(r && r->p_penultimate == 1);
+
+    tc::RaceTracker u;
+    u.begin(trk::ctx());
+    int pos2[] = {1, 1, 1, 1, 1, 3};
+    for (int lap = 0; lap <= 5; lap++) {
+        tc::SessionSnap s = trk::snap(pos2[lap], lap);
+        s.total_laps = 5;
+        s.track_length_m = 20000.f;
+        u.frame(s);
+    }
+    tc::SessionSnap end2 = trk::snap(1, 5, 3);
+    end2.total_laps = 5;
+    end2.track_length_m = 20000.f;
+    u.frame(end2);
+    auto q = trk::rec(u.settle());
+    CHECK(q && q->p_penultimate == 3);
+}
+
+TEST(p_penultimate_unknown_without_sample)
+{
+    tc::RaceTracker t;
+    t.begin(trk::ctx());
+    t.frame(trk::snap(1, 0));
+    t.frame(trk::snap(1, 0, 3)); // a 1-lap race: the counter never moves
+    auto r = trk::rec(t.settle());
+    CHECK(!r || r->p_penultimate == 0);
+}

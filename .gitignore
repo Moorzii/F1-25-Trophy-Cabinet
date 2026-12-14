@@ -5,3 +5,4 @@ build/
 native/include/
 *.bat
 release/
+spike/

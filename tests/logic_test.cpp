@@ -32,6 +32,9 @@ struct Reg { Reg(const char *n, std::function<void()> f) { tests().push_back({n,
 #if __has_include("career_tests.inc")
 #include "career_tests.inc"
 #endif
+#if __has_include("final_gate_tests.inc")
+#include "final_gate_tests.inc"
+#endif
 #if __has_include("present_tests.inc")
 #include "present_tests.inc"
 #endif
