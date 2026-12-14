@@ -15,7 +15,7 @@ enum class Mode : char { gp = 'g', driver = 'd', my_team = 'm' };
 enum class Finish : uint8_t { finished = 3, dnf = 4, dsq = 5, nc = 6, retired = 7 };
 
 struct RaceRecord {
-    int version = 1;
+    int version = 2; // 1: 21 fields; 2: adds others_out and p_penultimate
     bool dev = false;
     std::string date; // YYYY-MM-DD
     Mode mode = Mode::gp;
@@ -136,18 +136,19 @@ inline std::string to_line(const RaceRecord &r)
                     ',' + detail::clean(r.team) + ',' + std::to_string(r.grid) + ',' + std::to_string(r.finish_pos) +
                     ',' + std::to_string(int(r.status)) + ',' + std::to_string(r.laps) + ',' +
                     std::to_string(r.laps_led) + ',' + (r.fastest_lap ? 'y' : 'n') + ',' + (r.wet ? 'y' : 'n') + ',' +
-                    (r.clean ? 'y' : 'n') + ',' + r.beat_teammate + ',' + std::to_string(r.lowest_pos) + ',' + len;
+                    (r.clean ? 'y' : 'n') + ',' + r.beat_teammate + ',' + std::to_string(r.lowest_pos) + ',' + len + ',' +
+                    std::to_string(r.others_out) + ',' + std::to_string(r.p_penultimate);
     return s;
 }
 
 inline std::optional<RaceRecord> race_from_line(std::string_view line)
 {
     auto f = detail::split(detail::trim_cr(line));
-    if (f.size() != 21)
-        return std::nullopt;
     RaceRecord r;
     int status = 0;
-    if (!detail::to_int(f[0], r.version) || r.version != 1 || !detail::to_flag(f[1], r.dev) || f[2].size() != 10)
+    if (f.empty() || !detail::to_int(f[0], r.version) || (r.version == 1 && f.size() != 21) ||
+        (r.version == 2 && f.size() != 23) || (r.version != 1 && r.version != 2) || !detail::to_flag(f[1], r.dev) ||
+        f[2].size() != 10)
         return std::nullopt;
     r.date = f[2];
     if (f[3].size() != 1 || (f[3][0] != 'g' && f[3][0] != 'd' && f[3][0] != 'm'))
@@ -171,6 +172,12 @@ inline std::optional<RaceRecord> race_from_line(std::string_view line)
         return std::nullopt;
     auto res = std::from_chars(f[20].data(), f[20].data() + f[20].size(), r.length_km);
     if (res.ec != std::errc() || res.ptr != f[20].data() + f[20].size())
+        return std::nullopt;
+    if (r.version == 1) {
+        r.others_out = -1;
+        r.p_penultimate = 0;
+    } else if (!detail::to_int(f[21], r.others_out) || !detail::to_int(f[22], r.p_penultimate) || r.others_out < -1 ||
+               r.p_penultimate < 0)
         return std::nullopt;
     return r;
 }
@@ -208,6 +215,31 @@ inline std::optional<Unlock> unlock_from_line(std::string_view line)
     u.date = f[1];
     u.source = f[2];
     return u;
+}
+
+// True when a trophies.csv line is an unlock of exactly this id.
+inline bool unlock_line_matches(std::string_view line, std::string_view id)
+{
+    std::string_view l = detail::trim_cr(line);
+    return l.size() > id.size() && l.substr(0, id.size()) == id && l[id.size()] == ',';
+}
+
+// trophies.csv without any line for this id (a result correction took the trophy away); every other line is
+// kept as it was, cut-off last line included.
+inline std::string without_unlock(std::string_view file, std::string_view id)
+{
+    std::string out;
+    size_t start = 0;
+    while (start < file.size()) {
+        size_t end = file.find('\n', start);
+        std::string_view line = file.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start + 1);
+        if (!unlock_line_matches(line, id))
+            out += line;
+        if (end == std::string_view::npos)
+            break;
+        start = end + 1;
+    }
+    return out;
 }
 
 inline Loaded<RaceRecord> load_races(std::string_view text) { return detail::load<RaceRecord>(text, race_from_line); }

@@ -63,7 +63,7 @@ TEST(race_line_round_trip)
     CHECK(back.has_value());
     if (!back)
         return;
-    CHECK(back->version == 1 && !back->dev && back->date == "2026-12-13" && back->mode == tc::Mode::driver);
+    CHECK(back->version == 2 && !back->dev && back->date == "2026-12-13" && back->mode == tc::Mode::driver);
     CHECK(back->career_key == "dc-00020001" && back->season_index == 1 && back->season_year == 2026);
     CHECK(back->season_key == "y2026" && back->track == "monaco" && back->team == "ferrari_2026");
     CHECK(back->grid == 3 && back->finish_pos == 1 && back->status == tc::Finish::finished);
@@ -82,7 +82,7 @@ TEST(bad_lines_skipped)
     std::string good = tc::to_line(sample_race());
     std::string truncated = good.substr(0, good.size() / 2);
     std::string future = good;
-    future.replace(0, 1, "2"); // version 2
+    future.replace(0, 1, "3"); // version 3: from a later build
     std::string text = good + "\r\n\n" + good + "\n" + future + "\n" + truncated;
     auto loaded = tc::load_races(text);
     CHECK(loaded.rows.size() == 2);
@@ -124,8 +124,72 @@ TEST(length_is_locale_free)
     tc::RaceRecord r = sample_race();
     r.length_km = 305.25f;
     std::string line = tc::to_line(r);
-    CHECK(line.size() > 5 && (line.substr(line.size() - 5) == "305.2" || line.substr(line.size() - 5) == "305.3"));
+    std::string tail = ",-1,0"; // version 2: others_out and p_penultimate follow the length
+    CHECK(line.size() > 10 && line.substr(line.size() - tail.size()) == tail);
+    std::string head = line.substr(0, line.size() - tail.size());
+    CHECK(head.substr(head.size() - 5) == "305.2" || head.substr(head.size() - 5) == "305.3");
     auto back = tc::race_from_line(line);
     CHECK(back && back->length_km > 305.f && back->length_km < 305.5f);
-    CHECK(!tc::race_from_line(line.substr(0, line.size() - 5) + "305,2"));
+    CHECK(!tc::race_from_line(head.substr(0, head.size() - 5) + "305,2" + tail));
+}
+
+// Redesign Task 3: version 2 lines, and taking one trophy out of trophies.csv.
+static const char *kV1Line = "1,n,2026-12-13,d,dc-00020001,1,2026,y2026,monaco,ferrari_2026,3,1,3,20,18,y,n,y,y,4,66.7";
+
+TEST(v2_round_trips)
+{
+    tc::RaceRecord r = sample_race();
+    r.others_out = 5;
+    r.p_penultimate = 2;
+    auto back = tc::race_from_line(tc::to_line(r));
+    CHECK(back && back->version == 2 && back->others_out == 5 && back->p_penultimate == 2);
+    r.others_out = -1;
+    r.p_penultimate = 0;
+    auto unknown = tc::race_from_line(tc::to_line(r));
+    CHECK(unknown && unknown->others_out == -1 && unknown->p_penultimate == 0);
+}
+
+TEST(v1_line_defaults_new_fields_to_unknown)
+{
+    auto r = tc::race_from_line(kV1Line);
+    CHECK(r && r->version == 1 && r->others_out == -1 && r->p_penultimate == 0);
+    CHECK(r && r->finish_pos == 1 && r->season_key == "y2026");
+}
+
+TEST(mixed_v1_v2_file_loads_both)
+{
+    tc::RaceRecord r = sample_race();
+    r.others_out = 6;
+    std::string text = std::string(kV1Line) + "\n" + tc::to_line(r) + "\n";
+    auto loaded = tc::load_races(text);
+    CHECK(loaded.rows.size() == 2 && loaded.skipped == 0);
+    if (loaded.rows.size() == 2)
+        CHECK(loaded.rows[0].others_out == -1 && loaded.rows[1].others_out == 6);
+}
+
+TEST(v2_line_needs_23_fields)
+{
+    std::string good = tc::to_line(sample_race());
+    std::string short_v2 = good.substr(0, good.rfind(','));
+    CHECK(!tc::race_from_line(short_v2));
+    std::string v1_long = std::string(kV1Line) + ",5,2";
+    CHECK(!tc::race_from_line(v1_long));
+}
+
+TEST(without_unlock_drops_only_that_id)
+{
+    std::string text = "survivor,2026-12-14,race:2026-12-14:monaco,n\r\n"
+                       "maiden_win,2026-12-13,race:2026-12-13:bahrain,n\n"
+                       "survivor_extra,2026-12-14,career,n\n";
+    CHECK(tc::unlock_line_matches("survivor,2026-12-14,race:x,n", "survivor"));
+    CHECK(!tc::unlock_line_matches("survivor_extra,2026-12-14,career,n", "survivor"));
+    std::string out = tc::without_unlock(text, "survivor");
+    CHECK(out == "maiden_win,2026-12-13,race:2026-12-13:bahrain,n\nsurvivor_extra,2026-12-14,career,n\n");
+    CHECK(tc::without_unlock(out, "nothing") == out);
+}
+
+TEST(without_unlock_keeps_cut_off_last_line)
+{
+    std::string text = "survivor,2026-12-14,career,n\nmaiden_win,2026-12-13,career,n";
+    CHECK(tc::without_unlock(text, "survivor") == "maiden_win,2026-12-13,career,n");
 }
