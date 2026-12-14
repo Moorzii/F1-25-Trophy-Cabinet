@@ -1,6 +1,6 @@
 # Trophy Cabinet
 
-A Swofty Launcher addon for F1 25 (Steam). Earn 30 trophies for real feats in Grand Prix, Instant Race, Driver Career and My Team, plus a trophy for every season you have installed. When the result is final, a **TROPHY UNLOCKED** card swipes in over the celebration, and your collection lives in a cabinet of trophy tiles, laid out like the game's own Settings, opened from a **TROPHY CABINET** entry on the main menu.
+A Swofty Launcher addon for F1 25 (Steam). Earn 30 trophies for real feats in Grand Prix, Instant Race, Driver Career and My Team, plus a trophy for every season you have installed. When the result is final, a **TROPHY UNLOCKED** card swipes in over the celebration, and your collection lives in a trophy cabinet styled like the game's own menus, opened from a **TROPHY CABINET** entry on the main menu.
 
 Offline single player only. Trophy Cabinet only reads the race: it never changes gameplay, your saves or your settings.
 
@@ -53,6 +53,14 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 - Seasons count by year: a career season by its year, a Grand Prix by the year of the season box you picked (the game's own boxes included). Time Traveller and the season tiles use the same years.
 - A trophy unlocks once the race result is final: every car classified and your result settled. If a late change to the result takes a trophy away, it is removed from the cabinet.
 - Survivor counts rivals who retired, were disqualified or weren't classified.
+
+## The cabinet
+
+Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perfection, Places, Milestones, Rivals, Career, Hall of Fame, Seasons), trophies fill the middle, and the selected trophy's details sit on the right.
+
+- **Keyboard:** arrow keys or WASD to move, Tab / Shift+Tab, Q / E or Page Up / Page Down to change section, Esc to go back.
+- **Mouse:** click a section or a trophy; click MORE ABOVE / MORE BELOW to scroll.
+- **Controller:** d-pad or stick to move, LB / RB to change section, B to go back.
 
 ## Settings (ADDON SETTINGS)
 
