@@ -60,7 +60,7 @@ Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perf
 
 - **Keyboard:** arrow keys or WASD to move, Tab / Shift+Tab, Q / E or Page Up / Page Down to change section, Esc to go back.
 - **Mouse:** click a section or a trophy; click MORE ABOVE / MORE BELOW to scroll.
-- **Controller:** d-pad or stick to move, LB / RB to change section, B to go back.
+- **Controller:** d-pad to move, LB / RB to change section, B to go back.
 
 ## Settings (ADDON SETTINGS)
 
