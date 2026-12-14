@@ -1,0 +1,289 @@
+// Draws the cabinet over its host screen with swofty/overlay.hpp, as the approved mockup
+// (docs/superpowers/specs/2026-12-14-cabinet-mockup-*.png): a header with the totals, the sections on the left, the
+// section's cards in the middle and the selected card's details on the right, in the trophy card's palette and the
+// game's fonts. Design units are 1920x1080, scaled into the screen's 16:9 area.
+#pragma once
+
+#include <swofty/overlay.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "cabinet_model.hpp"
+#include "card_draw.hpp"
+
+namespace tc {
+
+namespace cabd {
+
+namespace ov = swofty::overlay;
+
+inline constexpr uint32_t kRed = 0xE10600FFu, kSubText = 0xA5ACBAFFu, kDesc = 0xE1E4EBFFu;
+inline constexpr uint32_t kPanel = 0x121620F0u, kPanelSoft = 0x1216208Cu, kRow = 0x19212EF4u, kTrack = 0xFFFFFF1Fu;
+inline constexpr float kCardW = 196, kCardGap = 16;
+inline constexpr float kTrophyCardH = 236, kSeasonCardH = 176;
+inline constexpr float kGridX = 470, kGridY = 292, kGridBottom = 868;
+
+inline int visible_rows(bool seasons)
+{
+    float h = seasons ? kSeasonCardH : kTrophyCardH;
+    return std::max(1, int((kGridBottom - kGridY + 20) / (h + 20)));
+}
+
+struct Frame {
+    ov::Paint *p;
+    float ox, oy, s;
+    std::string_view bold, reg;
+    float X(float d) const { return ox + d * s; }
+    float Y(float d) const { return oy + d * s; }
+    float L(float d) const { return d * s; }
+};
+
+inline uint32_t alpha(uint32_t rgba, float a) { return (rgba & 0xFFFFFF00u) | uint32_t(std::clamp(a, 0.f, 1.f) * float(rgba & 255)); }
+
+inline float text(const Frame &F, float x, float y, std::string_view s, float size, uint32_t rgba, bool bold,
+                  uint32_t align = ov::align::left)
+{
+    ov::TextStyle t;
+    t.size = size * F.s;
+    t.rgba = rgba;
+    t.align = align | ov::align::baseline;
+    t.font = bold ? F.bold : F.reg;
+    ov::text(F.p, F.X(x), F.Y(y), t, s);
+    float w = 0, h = 0;
+    ov::measure(F.p, t, s, &w, &h);
+    return w / F.s;
+}
+
+// Text that shrinks to fit `room` design units.
+inline void text_fit(const Frame &F, float x, float y, std::string_view s, float size, float room, uint32_t rgba,
+                     bool bold, uint32_t align)
+{
+    ov::TextStyle t;
+    t.size = size * F.s;
+    t.font = bold ? F.bold : F.reg;
+    float w = 0, h = 0;
+    ov::measure(F.p, t, s, &w, &h);
+    if (w > room * F.s && w > 0)
+        size *= room * F.s / w;
+    text(F, x, y, s, size, rgba, bold, align);
+}
+
+inline void rect(const Frame &F, float x, float y, float w, float h, uint32_t rgba)
+{
+    ov::rect(F.p, F.X(x), F.Y(y), F.L(w), F.L(h), rgba);
+}
+
+inline void bar(const Frame &F, float x, float y, float w, float h, float frac, uint32_t rgba)
+{
+    rect(F, x, y, w, h, kTrack);
+    rect(F, x, y, w * std::clamp(frac, 0.f, 1.f), h, rgba);
+}
+
+inline void icon(const Frame &F, std::string_view id, float x, float y, float size, float a, bool loaded)
+{
+    if (loaded)
+        ov::image(F.p, id, F.X(x), F.Y(y), F.L(size), F.L(size), alpha(0xFFFFFFFFu, a));
+}
+
+// Word-wraps for the details panel.
+inline std::vector<std::string> wrap(const Frame &F, std::string_view s, float size, float room)
+{
+    ov::TextStyle t;
+    t.size = size * F.s;
+    t.font = F.reg;
+    std::vector<std::string> lines;
+    std::string cur;
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find(' ', i);
+        std::string word(s.substr(i, j == std::string_view::npos ? std::string_view::npos : j - i));
+        std::string next = cur.empty() ? word : cur + " " + word;
+        float w = 0, h = 0;
+        ov::measure(F.p, t, next, &w, &h);
+        if (w > room * F.s && !cur.empty()) {
+            lines.push_back(cur);
+            cur = word;
+        } else {
+            cur = next;
+        }
+        if (j == std::string_view::npos)
+            break;
+        i = j + 1;
+    }
+    if (!cur.empty())
+        lines.push_back(cur);
+    return lines;
+}
+
+inline void header(const Frame &F, const Cabinet &c)
+{
+    using namespace ov::align;
+    text(F, 96, 128, "TROPHY CABINET", 46, 0xFFFFFFFFu, true);
+    text(F, 96, 166, "Your offline achievements, earned on track.", 20, kSubText, false);
+    text(F, 1824, 128, std::to_string(c.unlocked) + " / " + std::to_string(c.total), 46, 0xFFFFFFFFu, true, right);
+    text(F, 1824, 166, "TROPHIES", 18, kSubText, true, right);
+    float x = 1190; // bronze, silver, gold, left of the total
+    for (Tier t : {Tier::bronze, Tier::silver, Tier::gold}) {
+        ov::circle_outline(F.p, F.X(x), F.Y(120), F.L(11), F.L(4), tier_rgba(t));
+        text(F, x + 18, 128, std::to_string(c.tier_got[int(t)]) + "/" + std::to_string(c.tier_total[int(t)]), 22,
+             0xFFFFFFFFu, true);
+        x += 110;
+    }
+    bar(F, 96, 190, 1728, 4, c.total ? float(c.unlocked) / float(c.total) : 0.f, kRed);
+}
+
+inline void sections(const Frame &F, const Cabinet &c, int selected)
+{
+    using namespace ov::align;
+    float y = 236;
+    for (int i = 0; i < int(c.sections.size()); i++) {
+        const CabSection &s = c.sections[i];
+        bool sel = i == selected;
+        rect(F, 96, y, 340, 72, sel ? kRow : kPanelSoft);
+        if (sel)
+            rect(F, 96, y, 5, 72, kRed);
+        text(F, 120, y + 32, s.name, 21, sel ? 0xFFFFFFFFu : 0xFFFFFFBFu, true);
+        text(F, 416, y + 32, std::to_string(s.got) + " / " + std::to_string(s.total), 19, sel ? 0xFFFFFFFFu : kSubText,
+             false, right);
+        bar(F, 120, y + 50, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
+        y += 80;
+    }
+}
+
+inline void card(const Frame &F, const CabCard &k, float x, float y, bool seasons, bool focused, bool icon_ok)
+{
+    using namespace ov::align;
+    const float w = kCardW, h = seasons ? kSeasonCardH : kTrophyCardH;
+    rect(F, x, y, w, h, k.lit ? kRow : 0x121620BFu);
+    if (k.lit)
+        rect(F, x, y, w, 4, seasons && k.tier != Tier::gold ? 0xFFFFFFFFu : tier_rgba(k.tier));
+    if (seasons) {
+        icon(F, k.icon, x + (w - 100) / 2, y + 14, 100, k.lit ? 1.f : 0.55f, icon_ok);
+        text(F, x + w / 2, y + 140, k.name, 26, k.lit ? 0xFFFFFFFFu : 0xFFFFFF99u, true, center);
+        text(F, x + w / 2, y + 164, k.status, 14, k.tier == Tier::gold && k.lit ? tier_rgba(Tier::gold) : kSubText,
+             false, center);
+    } else {
+        icon(F, k.icon, x + (w - 128) / 2, y + 22, 128, k.lit ? 1.f : 0.55f, icon_ok);
+        text_fit(F, x + w / 2, y + 180, k.name, 18, w - 20, k.lit ? 0xFFFFFFFFu : 0xFFFFFF99u, true, center);
+        if (k.frac >= 0 && !k.lit) {
+            bar(F, x + 28, y + 196, w - 56, 4, k.frac, 0xC8C8D2FFu);
+            text(F, x + w / 2, y + 222, k.status, 15, kSubText, false, center);
+        } else {
+            text(F, x + w / 2, y + 212, k.status, 15, k.lit ? tier_rgba(k.tier) : kSubText, false, center);
+        }
+    }
+    if (focused)
+        ov::rect_outline(F.p, F.X(x - 3), F.Y(y - 3), F.L(w + 6), F.L(h + 6), F.L(3), 0xFFFFFFFFu);
+}
+
+inline void grid(const Frame &F, const CabSection &s, const CabNav &n, bool icons_ok)
+{
+    using namespace ov::align;
+    text(F, kGridX, 262, s.name, 26, 0xFFFFFFFFu, true);
+    text(F, 1310, 262, s.summary, 18, kSubText, false, right);
+    const float h = s.seasons ? kSeasonCardH : kTrophyCardH;
+    const int rows = visible_rows(s.seasons);
+    for (int i = n.top_row * CabNav::kCols; i < int(s.cards.size()); i++) {
+        int row = i / CabNav::kCols - n.top_row;
+        if (row >= rows)
+            break;
+        float x = kGridX + float(i % CabNav::kCols) * (kCardW + kCardGap);
+        float y = kGridY + float(row) * (h + 20);
+        card(F, s.cards[i], x, y, s.seasons, i == n.card, icons_ok);
+    }
+    int total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
+    if (n.top_row > 0)
+        text(F, 890, 284, "MORE ABOVE", 15, kSubText, false, center);
+    if (n.top_row + rows < total_rows)
+        text(F, 890, kGridBottom + 34, "MORE BELOW", 15, kSubText, false, center);
+}
+
+inline void details(const Frame &F, const CabSection &s, const CabCard &k, bool icon_ok)
+{
+    using namespace ov::align;
+    const float x = 1340, y = 236, w = 484;
+    rect(F, x, y, w, 40, kPanel);
+    rect(F, x, y + 40, w, 592, kRow);
+    rect(F, x, y, 5, 632, k.lit ? (s.seasons && k.tier != Tier::gold ? 0xFFFFFFFFu : tier_rgba(k.tier)) : 0x5A5A64FFu);
+    text(F, x + 24, y + 27, s.seasons ? "SELECTED SEASON" : "SELECTED TROPHY", 18, 0xFFFFFFFFu, false);
+    icon(F, k.icon, x + (w - 220) / 2, y + 74, 220, k.lit ? 1.f : 0.55f, icon_ok);
+    text_fit(F, x + w / 2, y + 346, k.name, 36, w - 40, 0xFFFFFFFFu, true, center);
+    text(F, x + w / 2, y + 382, k.tier_label, 19,
+         s.seasons && k.tier != Tier::gold ? 0xFFFFFFFFu : tier_rgba(k.tier), true, center);
+    float ly = y + 434;
+    for (const std::string &line : wrap(F, k.desc, 22, w - 80)) {
+        text(F, x + w / 2, ly, line, 22, kDesc, false, center);
+        ly += 30;
+    }
+    ly += 26;
+    if (k.frac >= 0 && !k.lit) {
+        bar(F, x + 60, ly - 6, w - 120, 6, k.frac, kRed);
+        ly += 30;
+    }
+    if (!k.line1.empty()) {
+        text(F, x + w / 2, ly, k.line1, 20, 0xFFFFFFFFu, false, center);
+        ly += 30;
+    }
+    if (!k.line2.empty())
+        text(F, x + w / 2, ly, k.line2, 20, kSubText, false, center);
+}
+
+inline void hints(const Frame &F)
+{
+    using namespace ov::align;
+    // to the left of the host screen's own Back prompt
+    float x = 1640;
+    for (auto [key, label] : {std::pair<const char *, const char *>{"LB  RB", "SECTION"}, {"ARROWS", "MOVE"}}) {
+        float w = text(F, x, 1050, label, 20, 0xFFFFFFFFu, false, right);
+        ov::TextStyle t;
+        t.size = 15 * F.s;
+        t.font = F.bold;
+        float kw = 0, kh = 0;
+        ov::measure(F.p, t, key, &kw, &kh);
+        kw = kw / F.s + 18;
+        ov::rect_outline(F.p, F.X(x - w - 12 - kw), F.Y(1029), F.L(kw), F.L(28), F.L(2), 0xFFFFFFE6u);
+        text(F, x - w - 12 - kw / 2, 1049, key, 15, 0xFFFFFFFFu, true, center);
+        x -= w + kw + 48;
+    }
+}
+
+} // namespace cabd
+
+// Visible rows of cards for a section, for CabNav::move.
+inline int cabinet_visible_rows(const CabSection &s) { return cabd::visible_rows(s.seasons); }
+
+// The whole cabinet on a sw x sh screen. icons_ok: the icon images are loaded.
+inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Cabinet &c, const CabNav &n,
+                         const CardRes &res, bool icons_ok)
+{
+    if (c.sections.empty() || sw <= 0 || sh <= 0)
+        return;
+    float aw = sw, ah = sh; // the 16:9 area the game draws its menus in
+    if (sw / sh > 16.f / 9.f)
+        aw = sh * 16.f / 9.f;
+    else
+        ah = sw * 9.f / 16.f;
+    cabd::Frame F{p, (sw - aw) / 2, (sh - ah) / 2, ah / 1080.f, res.bold,
+                  res.regular.empty() ? res.bold : res.regular};
+    int si = std::clamp(n.section_index, 0, int(c.sections.size()) - 1);
+    const CabSection &s = c.sections[si];
+    // a soft dark wash over the host screen's background, as the game's own panels sit on it
+    swofty::overlay::rect(p, 0, 0, sw, sh, 0x06080CB4u);
+    cabd::header(F, c);
+    cabd::sections(F, c, si);
+    if (!s.cards.empty()) {
+        int k = std::clamp(n.card, 0, int(s.cards.size()) - 1);
+        cabd::grid(F, s, n, icons_ok);
+        cabd::details(F, s, s.cards[k], icons_ok);
+    } else {
+        cabd::text(F, cabd::kGridX, 262, s.name, 26, 0xFFFFFFFFu, true);
+        cabd::text(F, cabd::kGridX, 330, s.summary, 20, cabd::kSubText, false);
+    }
+    cabd::hints(F);
+}
+
+} // namespace tc

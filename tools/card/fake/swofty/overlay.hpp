@@ -13,7 +13,7 @@ namespace swofty::overlay {
 
 using Paint = cairo_t;
 namespace align {
-inline constexpr uint32_t left = 0, center = 1, right = 2, top = 0, middle = 4, bottom = 8;
+inline constexpr uint32_t left = 0, center = 1, right = 2, top = 32, middle = 4, bottom = 8, baseline = 16;
 }
 
 struct TextStyle {
@@ -51,7 +51,9 @@ inline void rect(Paint *c, float x, float y, float w, float h, uint32_t rgba)
 inline void font(cairo_t *c, const TextStyle &t)
 {
     bool bold = t.font.find("bold") != std::string_view::npos;
-    cairo_select_font_face(c, "DejaVu Sans", CAIRO_FONT_SLANT_NORMAL, bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    // the game's fonts when installed on the host (tools/card/README: extracted from the player's install)
+    cairo_select_font_face(c, bold ? "Formula1-TV-600_Bold_ Win 0" : "Formula1_CyrGrk-Displ Win 0", CAIRO_FONT_SLANT_NORMAL,
+                           CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(c, t.size);
 }
 
@@ -80,6 +82,8 @@ inline void text(Paint *c, float x, float y, const TextStyle &t, std::string_vie
     cairo_font_extents(c, &fe);
     if (t.align & align::middle)
         y += float(fe.ascent - fe.descent) / 2 * 0.9f;
+    else if (t.align & align::top)
+        y += float(fe.ascent);
     std::string str(s);
     cairo_move_to(c, x, y);
     cairo_show_text(c, str.c_str());
@@ -92,7 +96,7 @@ inline Result load_image(std::string_view id, std::string_view file)
     return Result::ok;
 }
 
-inline Result image(Paint *c, std::string_view id, float x, float y, float w, float h, uint32_t = 0xffffffff)
+inline Result image(Paint *c, std::string_view id, float x, float y, float w, float h, uint32_t tint = 0xffffffff)
 {
     auto it = images().find(std::string(id));
     if (it == images().end())
@@ -102,10 +106,34 @@ inline Result image(Paint *c, std::string_view id, float x, float y, float w, fl
     cairo_translate(c, x, y);
     cairo_scale(c, w / cairo_image_surface_get_width(img), h / cairo_image_surface_get_height(img));
     cairo_set_source_surface(c, img, 0, 0);
-    cairo_paint_with_alpha(c, opacity().back());
+    cairo_paint_with_alpha(c, opacity().back() * (tint & 255) / 255.0);
     cairo_restore(c);
     cairo_surface_destroy(img);
     return Result::ok;
+}
+
+inline void rect_outline(Paint *c, float x, float y, float w, float h, float th, uint32_t rgba)
+{
+    set(c, rgba);
+    cairo_set_line_width(c, th);
+    cairo_rectangle(c, x + th / 2, y + th / 2, w - th, h - th);
+    cairo_stroke(c);
+}
+
+inline void circle_outline(Paint *c, float cx, float cy, float r, float th, uint32_t rgba)
+{
+    set(c, rgba);
+    cairo_set_line_width(c, th);
+    cairo_new_sub_path(c);
+    cairo_arc(c, cx, cy, r, 0, 6.2831853);
+    cairo_stroke(c);
+}
+
+inline void size(const Paint *pc, float *w, float *h)
+{
+    cairo_surface_t *s = cairo_get_target(const_cast<cairo_t *>(pc));
+    *w = float(cairo_image_surface_get_width(s));
+    *h = float(cairo_image_surface_get_height(s));
 }
 
 inline void push_opacity(Paint *, float o) { opacity().push_back(opacity().back() * o); }
