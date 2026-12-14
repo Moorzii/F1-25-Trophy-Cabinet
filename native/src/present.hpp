@@ -12,6 +12,7 @@
 namespace tc {
 
 inline constexpr const char *kToastTitle = "TROPHY UNLOCKED";
+inline constexpr const char *kCardLabel = "TROPHY UNLOCKED";
 inline constexpr size_t kPopupCap = 4000;
 inline constexpr const char *kDot = "\xC2\xB7";   // U+00B7 middle dot
 inline constexpr const char *kDash = "\xE2\x80\x94"; // U+2014 em dash
@@ -97,6 +98,19 @@ inline std::pair<std::string, std::string> popup_text(std::span<const std::strin
         known += find_trophy(id) != nullptr;
     std::string title = known == 1 ? std::string(kToastTitle) : std::to_string(known) + " TROPHIES UNLOCKED";
     return {title, popup_body_capped(ids, kPopupCap)};
+}
+
+// The card's name and line for a trophy; empty for an unknown id.
+inline std::string card_name(std::string_view id)
+{
+    const Trophy *t = find_trophy(id);
+    return t ? std::string(t->name) : std::string();
+}
+
+inline std::string card_line(std::string_view id)
+{
+    const Trophy *t = find_trophy(id);
+    return t ? std::string(t->description) : std::string();
 }
 
 } // namespace tc

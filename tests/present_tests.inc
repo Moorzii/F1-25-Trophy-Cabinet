@@ -68,3 +68,12 @@ TEST(about_text_forms)
           "3 of 25 trophies unlocked.\nLatest: GRAND SLAM, 12 DEC 2026.");
     CHECK(tc::about_text(3, "nope", "2026-12-12") == "3 of 25 trophies unlocked.");
 }
+
+// Redesign Task 6: the card's text.
+TEST(card_texts)
+{
+    CHECK(std::string(tc::kCardLabel) == "TROPHY UNLOCKED");
+    CHECK(tc::card_name("survivor") == "SURVIVOR");
+    CHECK(tc::card_line("survivor") == "Finish a race that five or more rivals didn't.");
+    CHECK(tc::card_name("nope").empty() && tc::card_line("nope").empty());
+}
