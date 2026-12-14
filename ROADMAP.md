@@ -56,3 +56,9 @@
 
 - Career detected (dc-00070000, season 0, y2020); races counted; Maiden Win and From the Back unlocked; the popup showed "back in the menus" in the stock style. A simulated race counted (Clean Sheet, Charge): fixed in tc4 (`not_driven`). The career's standings only appeared after round 1, so no season-start snapshot: tc4 also saves the next season's start from the final table.
 - Launcher fix PR: Swofty-Developments/SwoftyLauncher#2023 (open, opened 13 Dec). Release waits for it: then set compat.launcher to the launcher that ships it, test the screen once, and do Tasks 11–12 (drafts in docs/release/v1.0.0-drafts.md).
+
+## Test 4 (14 Dec, launcher 1.12.0): the screen opens
+
+- PR #2023 merged (in 1.11.14 and 1.12.0). The TROPHY CABINET tile opens the screen: stock layout, red title badge "TROPHY CABINET 25 / 25" (dev preview), 25 rows, help panel follows the focus, about panel "25 of 25 trophies unlocked. Latest: ...". Screenshot taken.
+- The middle dot (U+00B7) drew as a box in the row values: tc5 writes "UNLOCKED - 13 DEC 2026". The em dash in the popup renders fine.
+- compat.launcher raised to >=1.11.14. Next: Brad runs BUILD_RELEASE.bat, checks the dash and Back, DEV_OFF; then zip, notes, repo (ask first), push, upload steps.
