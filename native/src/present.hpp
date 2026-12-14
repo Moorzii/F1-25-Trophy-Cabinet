@@ -33,7 +33,7 @@ inline std::string row_value(const Progress &p, std::string_view unlock_date)
 {
     if (p.unlocked) {
         std::string d = date_text(unlock_date);
-        return d.empty() ? "UNLOCKED" : std::string("UNLOCKED ") + kDot + " " + d;
+        return d.empty() ? "UNLOCKED" : "UNLOCKED - " + d; // the game font has no middle dot: it drew a box
     }
     if (p.target > 0)
         return std::to_string(p.count) + " / " + std::to_string(p.target);

@@ -8,7 +8,7 @@ TEST(row_value_forms)
     tc::Progress done{"centurion", true, 100, 100, ""};
     CHECK(tc::row_value(locked, "") == "LOCKED");
     CHECK(tc::row_value(counting, "") == "63 / 100");
-    CHECK(tc::row_value(done, "2026-12-12") == "UNLOCKED \xC2\xB7 12 DEC 2026");
+    CHECK(tc::row_value(done, "2026-12-12") == "UNLOCKED - 12 DEC 2026"); // the game font has no U+00B7 (test 4)
     CHECK(tc::row_value(done, "") == "UNLOCKED");
     CHECK(tc::date_text("2026-01-05") == "05 JAN 2026");
     CHECK(tc::date_text("bad") == "");
