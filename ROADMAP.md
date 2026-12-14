@@ -4,6 +4,7 @@
 
 - 13 Dec 2026: design and plan agreed (`docs/superpowers/specs/2026-12-13-trophy-cabinet-design.md`, `docs/superpowers/plans/2026-12-13-trophy-cabinet.md`). Building v1.0.0.
 - 14 Dec 2026: Brad found the first build underwhelming. Redesign before 1.0 (`docs/superpowers/specs/2026-12-14-trophy-cabinet-v1-redesign.md`, `docs/superpowers/plans/2026-12-14-trophy-cabinet-redesign.md`): the trophy card at the final result, an icon-grid cabinet, season trophies, 30 trophies in three tiers.
+- 14 Dec 2026: the cabinet became an overlay drawn over a bare host screen (`docs/superpowers/specs/2026-12-14-cabinet-overlay-design.md`), with keyboard, mouse and pad input. **v1.0.0 released** on GitHub, the Swofty Addon Browser and OverTake (main = next at release).
 
 ## Launcher updates checked
 
@@ -18,7 +19,10 @@
 
 ## Next up
 
-- v1.0.0 build (plan tasks 2–12).
+- Watch for player reports and logs (Swofty Manager bot, OverTake comments).
+- Records earned with a DEV switch on are stamped `y` and ignored by release builds: run DEV_OFF.bat after testing.
+- Optional: racing-wheel buttons in the cabinet (button numbers vary by wheel; needs a test log).
+- Deferred minors from the redesign: see the SDD ledger notes below (HUD-editor sample card assumes its icon loaded; to_line writes r.version with 23 fields; no host test for correct_at_end glue; a queued card can show in a restarted race).
 
 ## Ideas for later
 
@@ -46,11 +50,9 @@
 - The live session type read 0 at the first sample (0.1 s after session.start), and the tracker kept the first value. tc3 keeps the latest non-zero type (test `session_type_read_late`).
 - Confirmed from the log: every AI car `ai_driving`, the player human; track name `monaco` (stock name matches Monaco Crown); track wetness 0.0 on the 0..1 scale; `total_laps` 1 from memory; the session context gives mode `grand_prix`, content '' (stock box), no room; no flow-state name matched the multiplayer list (most read as `#hash`).
 
-## Next session: start here (14 Dec, redesign)
+## Next session: start here
 
-1. Brad: BUILD_TEST.bat (tc9), launcher off/on (swofty.json, hud and screen changed). Check 1: the cabinet (DEV_PREVIEW_ON for everything lit): rows, icons, tags, details, SEASONS (the last row, under HALL OF FAME) with 19 slots shown and 5 hidden, move right along SEASONS to its end and down from HALL OF FAME, Back to the main menu. Check 2: DEV_ANY_LENGTH_ON, win a 1-lap race, watch for the card over the celebration (log: `card slot: found`, `gate: the result is final`, `card: ... on screen`).
-2. If an empty season slot shows or traps the focus: make the slots always shown (fallback in the spec).
-3. Then the final whole-branch review, Tasks 11–12 (release build, zip, notes, repo: ask Brad before creating it, descriptions), and delete `_to_delete/` on the PC.
+v1.0.0 is out. Start from `next`, bump to a `-tc<N>` test label in kVersion for test builds, and set it back to the plain version for a release.
 
 ## Test 3 (13 Dec, career races) and the PR
 
