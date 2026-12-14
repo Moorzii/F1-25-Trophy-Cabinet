@@ -58,7 +58,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc7";
+constexpr const char *kVersion = "v1.0.0-tc8";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -158,19 +158,36 @@ bool exists(const char *path)
     return st::size(path, &n) == st::Result::ok;
 }
 
+// The cabinet grid's leaves (ui/trophy_cabinet.ui binds them): per trophy t<NN>_icon/_title/_value, per season
+// slot s<NN>_icon/_title/_value/_shown, the title and the SEASONS label.
 struct Screen {
     hud::Leaves L{"view_model_data.hud_tc_"};
     hud::TextLeaf title = L.text("title");
-    hud::TextLeaf about = L.text("about");
-    std::array<hud::TextLeaf, tc::kTrophyCount> values = make_values();
+    hud::TextLeaf seasons_header = L.text("seasons_header");
+    std::array<hud::TextLeaf, tc::kTrophyCount> t_icon = texts("t%02d_icon", 96), t_title = texts("t%02d_title", 96),
+                                                t_value = texts("t%02d_value", 64);
+    std::array<hud::TextLeaf, tc::kSeasonSlots> s_icon = texts<tc::kSeasonSlots>("s%02d_icon", 96),
+                                                s_title = texts<tc::kSeasonSlots>("s%02d_title", 96),
+                                                s_value = texts<tc::kSeasonSlots>("s%02d_value", 64);
+    std::array<hud::BoolLeaf, tc::kSeasonSlots> s_shown = flags("s%02d_shown");
 
-    std::array<hud::TextLeaf, tc::kTrophyCount> make_values()
+    template <size_t N = tc::kTrophyCount> std::array<hud::TextLeaf, N> texts(const char *fmt, uint32_t cap)
     {
-        std::array<hud::TextLeaf, tc::kTrophyCount> v{};
-        for (int i = 0; i < int(tc::kTrophyCount); i++) {
-            char key[16];
-            std::snprintf(key, sizeof key, "r%02d_value", i);
-            v[i] = L.text(key, 64);
+        std::array<hud::TextLeaf, N> v{};
+        for (size_t i = 0; i < N; i++) {
+            char key[24];
+            std::snprintf(key, sizeof key, fmt, int(i));
+            v[i] = L.text(key, cap);
+        }
+        return v;
+    }
+    std::array<hud::BoolLeaf, tc::kSeasonSlots> flags(const char *fmt)
+    {
+        std::array<hud::BoolLeaf, tc::kSeasonSlots> v{};
+        for (size_t i = 0; i < tc::kSeasonSlots; i++) {
+            char key[24];
+            std::snprintf(key, sizeof key, fmt, int(i));
+            v[i] = L.boolean(key);
         }
         return v;
     }
@@ -523,7 +540,6 @@ void publish_screen()
     bool preview = dev_switch(kDevPreview);
     Screen &sc = *s.screen;
     int unlocked = 0;
-    std::string latest_id, latest_date;
     for (size_t i = 0; i < s.progress.size(); i++) {
         tc::Progress p = s.progress[i];
         std::string date;
@@ -535,17 +551,36 @@ void publish_screen()
             date = "2026-12-13";
         }
         unlocked += p.unlocked;
-        if (p.unlocked && date >= latest_date) {
-            latest_date = date;
-            latest_id = std::string(p.id);
+        sc.L.set(sc.t_icon[i], tc::tile_icon(p.id, p.unlocked));
+        sc.L.set(sc.t_title[i], tc::tile_title(p));
+        sc.L.set(sc.t_value[i], tc::row_value(p, date));
+    }
+    tc::CareerFacts facts = s.facts;
+    std::vector<tc::RaceRecord> races = s.races;
+    if (preview) // every installed season lit, every other one gold
+        for (size_t k = 0; k < s.installed_years.size(); k++) {
+            tc::RaceRecord r;
+            r.season_year = s.installed_years[k];
+            r.finish_pos = 1;
+            races.push_back(r);
+            if (k % 2)
+                facts.driver_titles.push_back({"preview", int(k), s.installed_years[k]});
         }
-        sc.L.set(sc.values[i], tc::row_value(p, date));
+    auto tiles = tc::season_tiles(races, facts, s.installed_years, false);
+    tc::SeasonSlots slots = tc::slots_for(tiles);
+    for (size_t j = 0; j < tc::kSeasonSlots; j++) {
+        const auto &t = slots.slots[j];
+        sc.L.set(sc.s_shown[j], t.has_value());
+        sc.L.set(sc.s_icon[j], t ? tc::season_icon(*t) : tc::season_icon({}));
+        sc.L.set(sc.s_title[j], t ? tc::season_title(*t) : std::string());
+        sc.L.set(sc.s_value[j], t ? tc::season_value(*t) : std::string());
     }
     sc.L.set(sc.title, tc::screen_title(unlocked));
-    sc.L.set(sc.about, tc::about_text(unlocked, latest_id, latest_date));
+    sc.L.set(sc.seasons_header, tc::seasons_header(slots));
     sc.L.flush();
     if (detailed_log || preview)
-        tlog("screen: %d / %zu published%s", unlocked, tc::kTrophyCount, preview ? " (dev preview: everything shown unlocked)" : "");
+        tlog("screen: %d / %zu trophies, seasons %d / %d won (%d shown)%s", unlocked, tc::kTrophyCount, slots.won,
+             slots.total, slots.total - slots.more, preview ? " (dev preview: everything shown unlocked)" : "");
 }
 
 // ---- careers -----------------------------------------------------------------------------------------------

@@ -41,32 +41,70 @@ inline std::string row_value(const Progress &p, std::string_view unlock_date)
     return "LOCKED";
 }
 
-inline std::string header(int unlocked)
-{
-    return std::string("TROPHY CABINET ") + kDot + " " + std::to_string(unlocked) + " / 25";
-}
-
-inline std::string tile_description(int unlocked) { return std::to_string(unlocked) + " of 25 trophies"; }
-
-// The screen's title, in the generated settings pages' own style: "TROPHY CABINET  14 / 25", the count in
+// The screen's title, in the generated settings pages' own style: "TROPHY CABINET  14 / 30", the count in
 // the page's second-word style.
 inline std::string screen_title(int unlocked)
 {
-    return "TROPHY CABINET  {s:17_regular_uber}" + std::to_string(unlocked) + " / 25{/s}";
+    return "TROPHY CABINET  {s:17_regular_uber}" + std::to_string(unlocked) + " / " + std::to_string(kTrophyCount) +
+           "{/s}";
 }
 
-// The about panel: the count, then the latest unlock, or a nudge before the first.
-inline std::string about_text(int unlocked, std::string_view latest_id, std::string_view latest_date)
+// ---- the cabinet grid's tiles ----
+
+inline constexpr const char *kTileTag = "18_regular_upper_part_neg"; // the stock tiles' red tag ("ADDON")
+inline constexpr const char *kTileArray = "#overrides.home_screen.tiles_solo_6x6";
+
+inline std::string tagged(std::string_view text, std::string_view tag)
 {
-    std::string s = std::to_string(unlocked) + " of 25 trophies unlocked.";
-    if (unlocked == 0)
-        return s + "\nWin races in Grand Prix, Career, My Team and Instant Race to fill the cabinet.";
-    if (const Trophy *t = find_trophy(latest_id)) {
-        std::string d = date_text(latest_date);
-        s += "\nLatest: " + std::string(t->name) + (d.empty() ? "" : ", " + d) + ".";
-    }
+    std::string s(text);
+    if (!tag.empty())
+        s += std::string("  {s:") + kTileTag + "}" + std::string(tag) + "{/s}";
     return s;
 }
+
+// The tile's title: the trophy's name, tagged UNLOCKED, or with a counter's progress once it has started.
+inline std::string tile_title(const Progress &p)
+{
+    const Trophy *t = find_trophy(p.id);
+    std::string_view nm = t ? t->name : p.id;
+    if (p.unlocked)
+        return tagged(nm, "UNLOCKED");
+    if (p.target > 0 && p.count > 0)
+        return tagged(nm, std::to_string(p.count) + " / " + std::to_string(p.target));
+    return std::string(nm);
+}
+
+inline std::string tile_icon(std::string_view id, bool unlocked)
+{
+    return std::string(kTileArray) + "[tc_" + std::string(id) + (unlocked ? "_lit]" : "_dim]");
+}
+
+inline std::string season_title(const SeasonTile &s)
+{
+    return tagged(std::to_string(s.year), s.title ? "CHAMPION" : s.won ? "WON" : "");
+}
+
+inline std::string season_value(const SeasonTile &s)
+{
+    return s.title ? "DRIVERS' CHAMPION" : s.won ? "RACE WON" : "NOT WON YET";
+}
+
+inline std::string season_icon(const SeasonTile &s)
+{
+    return std::string(kTileArray) + (s.title ? "[tc_season_gold]" : s.won ? "[tc_season_lit]" : "[tc_season_dim]");
+}
+
+// The SEASONS label: "SEASONS  6 / 19 WON", and how many show when there are more seasons than slots.
+inline std::string seasons_header(const SeasonSlots &s)
+{
+    if (s.total == 0)
+        return "SEASONS";
+    std::string count = std::to_string(s.won) + " / " + std::to_string(s.total) + " WON";
+    if (s.more > 0)
+        count += ", " + std::to_string(s.total - s.more) + " SHOWN";
+    return "SEASONS  {s:17_regular_uber}" + count + "{/s}";
+}
+
 
 inline std::string toast_detail(std::string_view id)
 {

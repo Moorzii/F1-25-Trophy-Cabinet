@@ -14,12 +14,6 @@ TEST(row_value_forms)
     CHECK(tc::date_text("bad") == "");
 }
 
-TEST(header_and_tile)
-{
-    CHECK(tc::header(14) == "TROPHY CABINET \xC2\xB7 14 / 25");
-    CHECK(tc::tile_description(14) == "14 of 25 trophies");
-    CHECK(tc::tile_description(1) == "1 of 25 trophies");
-}
 
 TEST(popup_one_and_many)
 {
@@ -58,16 +52,9 @@ TEST(toast_under_200)
 TEST(screen_title_uses_stock_markup)
 {
     // the generated settings pages style the second word with {s:17_regular_uber}; the count takes its place
-    CHECK(tc::screen_title(14) == "TROPHY CABINET  {s:17_regular_uber}14 / 25{/s}");
+    CHECK(tc::screen_title(14) == "TROPHY CABINET  {s:17_regular_uber}14 / 30{/s}");
 }
 
-TEST(about_text_forms)
-{
-    CHECK(tc::about_text(0, "", "") == "0 of 25 trophies unlocked.\nWin races in Grand Prix, Career, My Team and Instant Race to fill the cabinet.");
-    CHECK(tc::about_text(3, "grand_slam", "2026-12-12") ==
-          "3 of 25 trophies unlocked.\nLatest: GRAND SLAM, 12 DEC 2026.");
-    CHECK(tc::about_text(3, "nope", "2026-12-12") == "3 of 25 trophies unlocked.");
-}
 
 // Redesign Task 6: the card's text.
 TEST(card_texts)
@@ -76,4 +63,60 @@ TEST(card_texts)
     CHECK(tc::card_name("survivor") == "SURVIVOR");
     CHECK(tc::card_line("survivor") == "Finish a race that five or more rivals didn't.");
     CHECK(tc::card_name("nope").empty() && tc::card_line("nope").empty());
+}
+
+// Redesign Task 9: the cabinet grid's tiles.
+TEST(tile_value_texts)
+{
+    tc::Progress done{"centurion", true, 100, 100, ""};
+    tc::Progress counting{"centurion", false, 63, 100, ""};
+    tc::Progress locked{"grand_slam", false, 0, 0, ""};
+    CHECK(tc::row_value(done, "2026-12-13") == "UNLOCKED - 13 DEC 2026");
+    CHECK(tc::row_value(counting, "") == "63 / 100");
+    CHECK(tc::row_value(locked, "") == "LOCKED");
+}
+
+TEST(tile_title_tags_progress)
+{
+    tc::Progress done{"centurion", true, 100, 100, ""};
+    tc::Progress counting{"centurion", false, 63, 100, ""};
+    tc::Progress none{"centurion", false, 0, 100, ""};
+    tc::Progress locked{"grand_slam", false, 0, 0, ""};
+    CHECK(tc::tile_title(done) == "CENTURION  {s:18_regular_upper_part_neg}UNLOCKED{/s}");
+    CHECK(tc::tile_title(counting) == "CENTURION  {s:18_regular_upper_part_neg}63 / 100{/s}");
+    CHECK(tc::tile_title(none) == "CENTURION");
+    CHECK(tc::tile_title(locked) == "GRAND SLAM");
+}
+
+TEST(tile_icons_lit_or_dim)
+{
+    CHECK(tc::tile_icon("grand_slam", true) == "#overrides.home_screen.tiles_solo_6x6[tc_grand_slam_lit]");
+    CHECK(tc::tile_icon("grand_slam", false) == "#overrides.home_screen.tiles_solo_6x6[tc_grand_slam_dim]");
+}
+
+TEST(season_tile_texts)
+{
+    tc::SeasonTile none{2008, false, false}, won{2012, true, false}, champ{2017, true, true};
+    CHECK(tc::season_title(none) == "2008");
+    CHECK(tc::season_title(champ) == "2017  {s:18_regular_upper_part_neg}CHAMPION{/s}");
+    CHECK(tc::season_title(won) == "2012  {s:18_regular_upper_part_neg}WON{/s}");
+    CHECK(tc::season_value(none) == "NOT WON YET");
+    CHECK(tc::season_value(won) == "RACE WON");
+    CHECK(tc::season_value(champ) == "DRIVERS' CHAMPION");
+    CHECK(tc::season_icon(none) == "#overrides.home_screen.tiles_solo_6x6[tc_season_dim]");
+    CHECK(tc::season_icon(won) == "#overrides.home_screen.tiles_solo_6x6[tc_season_lit]");
+    CHECK(tc::season_icon(champ) == "#overrides.home_screen.tiles_solo_6x6[tc_season_gold]");
+}
+
+TEST(season_header_counts_won_of_total)
+{
+    tc::SeasonSlots s;
+    s.won = 6;
+    s.total = 19;
+    CHECK(tc::seasons_header(s) == "SEASONS  {s:17_regular_uber}6 / 19 WON{/s}");
+    s.total = 27;
+    s.more = 3;
+    CHECK(tc::seasons_header(s) == "SEASONS  {s:17_regular_uber}6 / 27 WON, 24 SHOWN{/s}");
+    tc::SeasonSlots empty;
+    CHECK(tc::seasons_header(empty) == "SEASONS");
 }
