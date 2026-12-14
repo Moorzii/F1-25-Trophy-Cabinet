@@ -136,3 +136,17 @@ TEST(gate_cars_from_racers_with_a_status_reading)
     auto h = tc::gate_cars(s);
     CHECK(h && (*h)[0].position == 0);
 }
+
+// Final review: a revoked trophy leaves the queue.
+TEST(card_remove_drops_queued_trophy)
+{
+    tc::CardQueue q;
+    q.push("maiden_win");
+    q.push("survivor");
+    q.push("clean_sheet");
+    q.tick(1.0, true); // maiden_win on screen
+    q.remove("survivor");
+    q.remove("maiden_win"); // the one on screen goes too
+    auto left = q.drain();
+    CHECK(left.size() == 1 && left[0] == "clean_sheet");
+}

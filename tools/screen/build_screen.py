@@ -5,7 +5,7 @@ Settings screen: labelled rows of tiles, each with an icon, a title and details 
 that scroll sideways past three tiles and a block that scrolls down past two rows. This script copies one, keeps
 its frame (title, tooltips, Back, watchdog) and one row, label and tile as prototypes, and builds the cabinet:
 
-- one row per section: WINS, PERFECTION, PLACES, MILESTONES, RIVALS, CAREER, SEASONS, HALL OF FAME;
+- one row per section: WINS, PERFECTION, PLACES, MILESTONES, RIVALS, CAREER, HALL OF FAME, SEASONS;
 - one tile per trophy: its icon, title and status bound to #view_model_data.hud_tc_t<NN>_icon/_title/_value (the
   plugin writes them), its tier and description as fixed text in the details;
 - SEASONS: 24 slots bound to hud_tc_s<NN>_icon/_title/_value, each shown or hidden by hud_tc_s<NN>_shown;
@@ -38,7 +38,9 @@ HOME_ROWS = 2        # pages/mod.rs
 DESC_WIDTH = 30
 DESC_LINES = 3
 SECTIONS = [('wins', 'WINS'), ('perfection', 'PERFECTION'), ('places', 'PLACES'), ('milestones', 'MILESTONES'),
-            ('rivals', 'RIVALS'), ('career', 'CAREER'), ('seasons', 'SEASONS'), ('meta', 'HALL OF FAME')]
+            ('rivals', 'RIVALS'), ('career', 'CAREER'), ('meta', 'HALL OF FAME'), ('seasons', 'SEASONS')]
+# SEASONS is the last row: its spare slots are hidden, and navigation is fixed at build time, so the only way onto
+# the row is from HALL OF FAME's single tile, which lands on column 0 (the newest season, always there).
 TIER = {'bronze': 'BRONZE TROPHY', 'silver': 'SILVER TROPHY', 'gold': 'GOLD TROPHY'}
 SEASON_DESC = "Win a race in this season to light it. Win its drivers' title for gold."
 

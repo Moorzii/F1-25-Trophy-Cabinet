@@ -58,7 +58,7 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0-tc8";
+constexpr const char *kVersion = "v1.0.0-tc9";
 constexpr bool kTestBuild = true;
 #else
 constexpr const char *kVersion = "v1.0.0";
@@ -247,6 +247,7 @@ struct State {
     std::array<tc::Progress, tc::kTrophyCount> at_final{};
     std::vector<std::string> icons_loaded;
     bool fonts_tried = false;
+    bool slot_named = false;
     uint32_t last_generation = ~0u;
     bool dev = false;
 
@@ -486,9 +487,6 @@ void tick_cards(double dt, bool may_draw)
 
 void paint(SwoftyPaint *p, void *)
 {
-    static bool named = false;
-    if (!named)
-        named = hs::declare(kCardSlot) == hs::Result::ok;
     float w = 0, h = 0;
     ov::size(p, &w, &h);
     hs::Placement at;
@@ -990,6 +988,8 @@ void correct_at_end()
     auto at_end = tc::derive(s.races, s.laps, s.facts, s.dev);
     tc::Revision rev = tc::revise(s.at_final, at_end);
     for (std::string_view id : rev.revoked) {
+        s.cards.remove(id);
+        s.pending_popup.erase(std::remove(s.pending_popup.begin(), s.pending_popup.end(), id), s.pending_popup.end());
         s.unlocks.erase(std::remove_if(s.unlocks.begin(), s.unlocks.end(), [&](const tc::Unlock &u) { return u.id == id; }),
                         s.unlocks.end());
         if (s.storage_ok) {
@@ -1015,12 +1015,12 @@ void frame(double dt, void *)
         s.next_sample = s.clock + kSampleEvery;
         if (s.session_open && live::available())
             race_frame();
-        else if (!s.session_open && !s.cards.empty())
-            cards_to_popup("back in the menus");
         if (!s.pending_popup.empty() && !s.session_open)
             show_popup("back in the menus");
     }
     load_card_fonts();
+    if (!s.slot_named && cards_available()) // the HUD editor's name for the slot: lang refresh runs on this thread
+        s.slot_named = hs::declare(kCardSlot) == hs::Result::ok;
     bool may_draw = false;
     if (s.session_open && live::available())
         if (auto ls = live::session())

@@ -45,6 +45,13 @@ public:
         return Shown{c.id, slide_at(c.t)};
     }
 
+    // Takes a trophy out of the queue, on screen or waiting (a result correction took it away).
+    void remove(std::string_view id)
+    {
+        items_.erase(std::remove_if(items_.begin(), items_.end(), [&](const Item &i) { return i.id == id; }),
+                     items_.end());
+    }
+
     // Everything not yet shown whole, in order; the queue is left empty.
     std::vector<std::string_view> drain()
     {
