@@ -8,6 +8,7 @@
 #include <array>
 #include <optional>
 #include <cctype>
+#include <map>
 #include <set>
 #include <span>
 #include <string>
@@ -46,6 +47,28 @@ inline std::string team_family(std::string_view key)
     return std::string(key.substr(0, u));
 }
 
+// A stock team's home race (Hometown Hero). Families and tracks are the game's own keys, compared
+// case-insensitively; anything not in the table has no home race.
+inline bool home_race(std::string_view family, std::string_view track)
+{
+    auto low = [](std::string_view v) {
+        std::string o(v);
+        for (char &c : o)
+            c = char(std::tolower(static_cast<unsigned char>(c)));
+        return o;
+    };
+    static constexpr std::pair<std::string_view, std::string_view> kHome[] = {
+        {"ferrari", "monza"},          {"ferrari", "imola"},         {"mclaren", "silverstone"},
+        {"williams", "silverstone"},   {"mercedes", "silverstone"},  {"aston_martin", "silverstone"},
+        {"red_bull", "silverstone"},   {"alpine", "silverstone"},    {"racing_bulls", "imola"},
+        {"haas", "austin"},            {"cadillac", "austin"}};
+    std::string f = low(family), t = low(track);
+    for (const auto &[fam, trk] : kHome)
+        if (f == fam && t == trk)
+            return true;
+    return false;
+}
+
 namespace derive_detail {
 
 inline bool is_win(const RaceRecord &r) { return r.finish_pos == 1 && r.status == Finish::finished; }
@@ -70,6 +93,9 @@ inline int longest_run(std::span<const RaceRecord> rs, bool (*pred)(const RaceRe
     return best;
 }
 
+inline bool is_podium(const RaceRecord &r) { return finished(r) && r.finish_pos >= 1 && r.finish_pos <= 3; }
+inline bool clean_finish(const RaceRecord &r) { return finished(r) && r.clean; }
+
 inline std::string yes_no(bool yes, const std::string &why_not) { return yes ? "yes" : "no (" + why_not + ")"; }
 
 } // namespace derive_detail
@@ -85,7 +111,10 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
 
     int wins = 0, finishes = 0, podiums = 0, fastest = 0, beat = 0, best_grid_win = 0, best_charge = 0, worst_win = 0;
     bool wet_win = false, slam = false, lights = false, clean = false, monaco = false;
-    bool survivor = false, last_lap = false, rookie = false;
+    bool survivor = false, last_lap = false, rookie = false, hometown = false, comeback = false, marathon = false,
+         lone_wolf = false;
+    int pole_wins = 0, wet_wins = 0;
+    std::map<std::string, int> family_wins;
     std::set<std::string> tracks, seasons, teams;
     for (const RaceRecord &r : rs) {
         if (finished(r))
@@ -102,6 +131,8 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
             best_charge = std::max(best_charge, r.grid - r.finish_pos);
         if (finished(r) && r.others_out >= 5)
             survivor = true;
+        if (finished(r) && r.length_km >= 300.f)
+            marathon = true;
         if (!is_win(r))
             continue;
         wins++;
@@ -112,6 +143,13 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
         slam |= every_lap_led(r) && r.grid == 1 && r.fastest_lap;
         monaco |= lower(r.track) == "monaco";
         last_lap |= r.p_penultimate >= 2;
+        pole_wins += r.grid == 1;
+        wet_wins += r.wet;
+        comeback |= r.lowest_pos >= 20;
+        lone_wolf |= r.teammate_pos > 10;
+        hometown |= home_race(team_family(r.team), r.track);
+        if (!r.team.empty())
+            family_wins[team_family(r.team)]++;
         rookie |= r.mode != Mode::gp && !r.career_key.empty() && r.season_index == 0;
         if (!r.track.empty())
             tracks.insert(r.track);
@@ -125,6 +163,10 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
         if (include_dev || !l.dev)
             led.insert({l.session_id, l.lap});
     int win_run = longest_run(rs, is_win), finish_run = longest_run(rs, finished);
+    int podium_run = longest_run(rs, is_podium), clean_run = longest_run(rs, clean_finish);
+    int best_family = 0;
+    for (const auto &[fam, n] : family_wins)
+        best_family = std::max(best_family, n);
     auto has_title = [&](std::string_view id) {
         return std::find(facts.titles.begin(), facts.titles.end(), id) != facts.titles.end();
     };
@@ -164,6 +206,27 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
                                        : "no win yet");
         else if (id == "rain_master")
             flag(wet_win, "no wet win");
+        else if (id == "pole_sitter")
+            counter(pole_wins);
+        else if (id == "unstoppable")
+            flag(win_run >= 5, "best run of wins " + std::to_string(win_run));
+        else if (id == "storm_chaser")
+            counter(wet_wins);
+        else if (id == "clean_streak")
+            flag(clean_run >= 5, "best run of clean finishes " + std::to_string(clean_run));
+        else if (id == "hometown_hero")
+            flag(hometown, "no win at your team's home race");
+        else if (id == "podium_run")
+            flag(podium_run >= 5, "best run of podiums " + std::to_string(podium_run));
+        else if (id == "comeback_kid")
+            flag(comeback, wins ? "lowest place in a win P" + std::to_string(worst_win) + ", needs P20 or lower"
+                                : "no win yet");
+        else if (id == "marathon_man")
+            flag(marathon, "no finished race of 300 km or more");
+        else if (id == "lone_wolf")
+            flag(lone_wolf, "no win with your teammate outside the top 10");
+        else if (id == "loyalty")
+            counter(best_family);
         else if (id == "grand_slam")
             flag(slam, "no win from P1 with the fastest lap and every lap led");
         else if (id == "lights_to_flag")

@@ -41,7 +41,7 @@ inline std::string row_value(const Progress &p, std::string_view unlock_date)
     return "LOCKED";
 }
 
-// The screen's title, in the generated settings pages' own style: "TROPHY CABINET  14 / 30", the count in
+// The screen's title, in the generated settings pages' own style: "TROPHY CABINET  14 / 40", the count in
 // the page's second-word style.
 inline std::string screen_title(int unlocked)
 {

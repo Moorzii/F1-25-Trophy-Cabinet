@@ -226,7 +226,7 @@ TEST(career_facts_unlock_titles)
     CHECK(!der::get(all, "giant_killer").unlocked);
 }
 
-TEST(hall_of_fame_needs_29)
+TEST(hall_of_fame_needs_every_other)
 {
     // build a history that unlocks everything but one trophy, then the last one
     std::vector<tc::RaceRecord> rs;
@@ -234,7 +234,7 @@ TEST(hall_of_fame_needs_29)
         auto r = der::win(1);
         r.track = i == 0 ? "monaco" : "track" + std::to_string(i % 24);
         r.season_key = "s" + std::to_string(i % 5);
-        r.team = "t" + std::to_string(i % 5);
+        r.team = i < 30 ? "t0" : "t" + std::to_string(i % 5); // journeyman, and loyalty (t0)
         r.mode = tc::Mode::driver;
         r.career_key = "c1";
         r.season_index = i % 3;
@@ -246,6 +246,10 @@ TEST(hall_of_fame_needs_29)
         r.lowest_pos = 10;
         r.p_penultimate = i == 1 ? 2 : 1;
         r.others_out = i == 2 ? 5 : 0;
+        if (i == 3) { r.team = "ferrari_26"; r.track = "monza"; } // hometown hero
+        if (i == 4) r.lowest_pos = 20;                             // comeback kid
+        if (i == 5) r.length_km = 305;                             // marathon man
+        r.teammate_pos = i == 6 ? 11 : 2;                          // lone wolf
         rs.push_back(r);
     }
     for (int i = 0; i < 50; i++)
@@ -259,7 +263,7 @@ TEST(hall_of_fame_needs_29)
     f.driver_titles = {{"c1", 0, 2025}, {"c1", 1, 2026}};
     auto almost = tc::derive(rs, laps, f);
     CHECK(!der::get(almost, "hall_of_fame").unlocked && !der::get(almost, "giant_killer").unlocked);
-    CHECK(der::get(almost, "hall_of_fame").count == 28 && der::get(almost, "hall_of_fame").target == 29);
+    CHECK(der::get(almost, "hall_of_fame").count == 38 && der::get(almost, "hall_of_fame").target == 39);
     f.titles.push_back("giant_killer");
     CHECK(der::get(tc::derive(rs, laps, f), "hall_of_fame").unlocked);
 }
@@ -298,7 +302,7 @@ TEST(history_unlocks_silent)
     // the first launch after an update: everything history supports and trophies.csv lacks comes back
     std::vector<tc::RaceRecord> rs = der::times(10, der::win());
     auto fresh = tc::newly_unlocked(tc::derive(rs, {}, {}), {});
-    CHECK(fresh.size() == 4); // maiden_win, double_digits, hat_trick, iron_man
+    CHECK(fresh.size() == 6); // maiden_win, double_digits, hat_trick, iron_man, unstoppable, podium_run
 }
 
 TEST(verdicts_explain)
@@ -398,13 +402,13 @@ TEST(back_to_back_consecutive_titles_same_career)
     CHECK(!with({{"c1", 0, 2025}}));
 }
 
-TEST(catalogue_has_30_unique_ids_and_old_order_kept)
+TEST(catalogue_has_40_unique_ids_and_old_ids_kept)
 {
-    CHECK(tc::kTrophies.size() == 30);
+    CHECK(tc::kTrophies.size() == 40);
     std::set<std::string_view> ids;
     for (const tc::Trophy &t : tc::kTrophies)
         ids.insert(t.id);
-    CHECK(ids.size() == 30);
+    CHECK(ids.size() == 40);
     const char *old[] = {"maiden_win", "double_digits", "hat_trick", "from_the_back", "phoenix", "rain_master",
                          "grand_slam", "lights_to_flag", "clean_sheet", "purple_patch", "monaco_crown", "globetrotter",
                          "grand_tour", "time_traveller", "centurion", "podium_collector", "iron_man",
@@ -426,7 +430,7 @@ TEST(catalogue_has_30_unique_ids_and_old_order_kept)
     int gold = 0, silver = 0;
     for (const tc::Trophy &t : tc::kTrophies)
         gold += t.tier == tc::Tier::gold, silver += t.tier == tc::Tier::silver;
-    CHECK(gold == 7 && silver == 12);
+    CHECK(gold == 9 && silver == 18);
 }
 
 TEST(season_tiles_lit_on_win_gold_on_title)
@@ -498,4 +502,113 @@ TEST(time_traveller_counts_years_across_modes)
     c.season_key = "y2008"; // same season in a career: still one season
     rs.push_back(c);
     CHECK(der::get(tc::derive(rs, {}, {}), "time_traveller").count == 4);
+}
+
+// 1.1 Task 2: the 10 new trophies
+namespace der {
+inline tc::RaceRecord with(tc::RaceRecord r, std::function<void(tc::RaceRecord &)> f) { f(r); return r; }
+inline std::vector<tc::RaceRecord> cat(std::vector<tc::RaceRecord> a, const std::vector<tc::RaceRecord> &b)
+{
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+} // namespace der
+
+TEST(pole_sitter_counts_wins_from_grid_p1)
+{
+    CHECK(!der::unlocked(der::cat(der::times(9, der::win(1)), {der::win(2)}), "pole_sitter"));
+    CHECK(der::unlocked(der::times(10, der::win(1)), "pole_sitter"));
+}
+
+TEST(unstoppable_needs_five_wins_in_a_row)
+{
+    auto four = der::cat(der::cat(der::times(4, der::win()), {der::race(2)}), der::times(4, der::win()));
+    CHECK(!der::unlocked(four, "unstoppable"));
+    CHECK(der::unlocked(der::cat({der::race(5)}, der::times(5, der::win())), "unstoppable"));
+}
+
+TEST(storm_chaser_counts_wet_wins)
+{
+    auto wet = der::with(der::win(), [](tc::RaceRecord &r) { r.wet = true; });
+    CHECK(!der::unlocked(der::cat(der::times(4, wet), der::times(3, der::win())), "storm_chaser"));
+    CHECK(der::unlocked(der::times(5, wet), "storm_chaser"));
+}
+
+TEST(clean_streak_needs_five_clean_finishes_in_a_row)
+{
+    auto clean = der::with(der::race(6), [](tc::RaceRecord &r) { r.clean = true; });
+    auto dnf = der::with(der::race(18, 3, tc::Finish::dnf), [](tc::RaceRecord &r) { r.clean = true; });
+    CHECK(!der::unlocked(der::cat(der::cat(der::times(4, clean), {dnf}), der::times(4, clean)), "clean_streak"));
+    CHECK(der::unlocked(der::times(5, clean), "clean_streak"));
+}
+
+TEST(hometown_hero_ferrari_at_monza)
+{
+    auto monza = der::with(der::win(), [](tc::RaceRecord &r) { r.track = "monza"; r.team = "ferrari_26"; });
+    CHECK(der::unlocked({monza}, "hometown_hero"));
+    auto uk = der::with(der::win(), [](tc::RaceRecord &r) { r.track = "silverstone"; r.team = "mclaren_26"; });
+    CHECK(der::unlocked({uk}, "hometown_hero"));
+    auto lost = der::with(der::race(2), [](tc::RaceRecord &r) { r.track = "monza"; r.team = "ferrari_26"; });
+    CHECK(!der::unlocked({lost}, "hometown_hero"));
+}
+
+TEST(hometown_hero_unknown_team_never)
+{
+    auto odd = der::with(der::win(), [](tc::RaceRecord &r) { r.track = "silverstone"; r.team = "force_x_08"; });
+    CHECK(!der::unlocked({odd}, "hometown_hero"));
+    auto wrong = der::with(der::win(), [](tc::RaceRecord &r) { r.track = "monza"; r.team = "mclaren_26"; });
+    CHECK(!der::unlocked({wrong}, "hometown_hero"));
+    CHECK(tc::home_race("Ferrari", "MONZA") && !tc::home_race("", "") && !tc::home_race("audi", "monza"));
+}
+
+TEST(podium_run_needs_five_podiums_in_a_row)
+{
+    std::vector<tc::RaceRecord> run = {der::race(3), der::race(2), der::win(), der::race(3)};
+    CHECK(!der::unlocked(der::cat(der::cat(run, {der::race(4)}), run), "podium_run"));
+    CHECK(der::unlocked(der::cat(run, {der::race(2)}), "podium_run"));
+}
+
+TEST(comeback_kid_needs_p20_or_lower_in_a_win)
+{
+    auto w19 = der::with(der::win(), [](tc::RaceRecord &r) { r.lowest_pos = 19; });
+    auto w20 = der::with(der::win(), [](tc::RaceRecord &r) { r.lowest_pos = 20; });
+    auto p2 = der::with(der::race(2), [](tc::RaceRecord &r) { r.lowest_pos = 22; });
+    CHECK(!der::unlocked({w19, p2}, "comeback_kid"));
+    CHECK(der::unlocked({w20}, "comeback_kid"));
+}
+
+TEST(marathon_man_needs_300_km_finished)
+{
+    auto km = [](float k, tc::Finish st = tc::Finish::finished) {
+        return der::with(der::race(12, 3, st), [k](tc::RaceRecord &r) { r.length_km = k; });
+    };
+    CHECK(!der::unlocked({km(299.9f)}, "marathon_man"));
+    CHECK(der::unlocked({km(300.0f)}, "marathon_man"));
+    CHECK(!der::unlocked({km(305.f, tc::Finish::dnf)}, "marathon_man"));
+}
+
+TEST(lone_wolf_teammate_outside_top_ten)
+{
+    auto mate = [](int pos) { return der::with(der::win(), [pos](tc::RaceRecord &r) { r.teammate_pos = pos; }); };
+    CHECK(der::unlocked({mate(11)}, "lone_wolf"));
+    CHECK(!der::unlocked({mate(10)}, "lone_wolf"));
+    CHECK(der::unlocked({mate(99)}, "lone_wolf"));
+    CHECK(!der::unlocked({mate(0)}, "lone_wolf"));
+    auto lost = der::with(der::race(2), [](tc::RaceRecord &r) { r.teammate_pos = 15; });
+    CHECK(!der::unlocked({lost}, "lone_wolf"));
+}
+
+TEST(loyalty_counts_wins_per_team_family)
+{
+    auto rb = [](const char *t) { return der::with(der::win(), [t](tc::RaceRecord &r) { r.team = t; }); };
+    CHECK(der::unlocked(der::cat(der::times(10, rb("red_bull_25")), der::times(10, rb("red_bull_26"))), "loyalty"));
+    CHECK(!der::unlocked(der::cat(der::times(19, rb("red_bull_26")), {rb("ferrari_26")}), "loyalty"));
+    auto p = der::get(tc::derive(der::times(7, rb("mclaren_26")), {}, {}), "loyalty");
+    CHECK(p.count == 7 && p.target == 20);
+}
+
+TEST(hall_of_fame_needs_39)
+{
+    auto hof = der::get(tc::derive({}, {}, {}), "hall_of_fame");
+    CHECK(hof.target == 39 && !hof.unlocked);
 }

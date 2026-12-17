@@ -33,9 +33,9 @@ TEST(cabinet_sections_in_spec_order_with_counts)
     CHECK(c.sections.size() == 8);
     for (size_t i = 0; i < c.sections.size() && i < 8; i++)
         CHECK(c.sections[i].name == names[i]);
-    CHECK(c.unlocked == 3 && c.total == 30);
-    CHECK(c.sections[0].got == 2 && c.sections[0].total == 7 && c.sections[0].summary == "2 OF 7 UNLOCKED");
-    CHECK(c.tier_got[int(tc::Tier::gold)] == 1 && c.tier_total[int(tc::Tier::gold)] == 7);
+    CHECK(c.unlocked == 3 && c.total == 40);
+    CHECK(c.sections[0].got == 2 && c.sections[0].total == 10 && c.sections[0].summary == "2 OF 10 UNLOCKED");
+    CHECK(c.tier_got[int(tc::Tier::gold)] == 1 && c.tier_total[int(tc::Tier::gold)] == 9);
     CHECK(c.sections[7].got == 2 && c.sections[7].total == 3 && c.sections[7].summary == "2 OF 3 WON, 1 TITLE");
 }
 
@@ -90,7 +90,7 @@ TEST(seasons_section_never_empty)
 TEST(cabinet_preview_unlocks_everything)
 {
     tc::Cabinet c = tc::build_cabinet(cab::board({}), {}, {}, true);
-    CHECK(c.unlocked == 30);
+    CHECK(c.unlocked == 40);
     const tc::CabCard *hof = cab::find(c, "hall_of_fame");
     CHECK(hof && hof->lit);
 }
