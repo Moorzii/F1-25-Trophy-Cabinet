@@ -522,10 +522,20 @@ void publish_cabinet()
             tiles[k].won = tiles[k].won || k % 2 == 0;
             tiles[k].title = tiles[k].title || k % 4 == 0;
         }
-    auto cab = std::make_shared<tc::Cabinet>(tc::build_cabinet(s.progress, s.unlocks, tiles, preview));
-    if (detailed_log || preview)
-        tlog("cabinet: %d / %d trophies, seasons %d / %d won%s", cab->unlocked, cab->total, cab->sections.back().got,
-             cab->sections.back().total, preview ? " (dev preview: every trophy shown unlocked)" : "");
+    auto stats = tc::build_stats(s.races, s.laps, s.dev);
+    int races = tc::stats_race_count(s.races, s.dev);
+    auto cab = std::make_shared<tc::Cabinet>(tc::build_cabinet(s.progress, s.unlocks, tiles, preview, stats, races));
+    if (s.dev && !cab->sections.empty() && cab->sections.back().stats) // a test build's switches count test races
+        cab->sections.back().summary += "  (DEV)";
+    if (detailed_log || preview) {
+        const tc::CabSection *seasons = nullptr;
+        for (const auto &sec : cab->sections)
+            if (sec.seasons)
+                seasons = &sec;
+        tlog("cabinet: %d / %d trophies, seasons %d / %d won, stats from %d race(s)%s", cab->unlocked, cab->total,
+             seasons ? seasons->got : 0, seasons ? seasons->total : 0, races,
+             preview ? " (dev preview: every trophy shown unlocked)" : "");
+    }
     std::lock_guard lock(g_cab_mu);
     g_cab = std::move(cab);
 }
@@ -595,27 +605,35 @@ void paint_cabinet(SwoftyPaint *p)
         nav.section(-1, count);
     const tc::CabSection &sec = cab->sections[std::clamp(nav.section_index, 0, count - 1)];
     int rows = tc::cabinet_visible_rows(sec), cards = int(sec.cards.size());
+    auto step = [&](int dx, int dy) {
+        if (sec.stats)
+            nav.move_stats(sec, dx, dy);
+        else
+            nav.move(dx, dy, cards, rows);
+    };
     if (in.pad_hit(SWOFTY_PAD_LEFT) || l)
-        nav.move(-1, 0, cards, rows);
+        step(-1, 0);
     if (in.pad_hit(SWOFTY_PAD_RIGHT) || r)
-        nav.move(1, 0, cards, rows);
+        step(1, 0);
     if (in.pad_hit(SWOFTY_PAD_UP) || u)
-        nav.move(0, -1, cards, rows);
+        step(0, -1);
     if (in.pad_hit(SWOFTY_PAD_DOWN) || d)
-        nav.move(0, 1, cards, rows);
+        step(0, 1);
     // The mouse: a click picks a section or a card, or scrolls on the MORE markers; the wheel scrolls when the
     // overlay gives it (it does only to an addon holding focus, which the cabinet doesn't take).
     if (in.clicked(ov::mouse::left) && in.x >= 0) {
         tc::CabHit hit = tc::cabinet_hit(w, h, *cab, nav, in.x, in.y);
         if (hit.kind == tc::CabHit::section && hit.index != nav.section_index)
             nav.section(hit.index - nav.section_index, count);
+        else if (hit.kind == tc::CabHit::card && sec.stats)
+            nav.card = hit.index;
         else if (hit.kind == tc::CabHit::card)
             nav.move((hit.index % tc::CabNav::kCols) - (nav.card % tc::CabNav::kCols),
                      (hit.index / tc::CabNav::kCols) - (nav.card / tc::CabNav::kCols), cards, rows);
         else if (hit.kind == tc::CabHit::scroll)
             nav.move(0, hit.index * rows, cards, rows);
     }
-    if (in.wheel != 0)
+    if (in.wheel != 0 && !sec.stats)
         nav.move(0, in.wheel > 0 ? -1 : 1, cards, rows);
     tc::CardRes res{g_bold_ok ? std::string_view("tc_bold") : std::string_view(),
                     g_reg_ok ? std::string_view("tc_reg") : std::string_view(), true};

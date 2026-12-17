@@ -63,7 +63,26 @@ int main(int argc, char **argv)
     std::vector<tc::SeasonTile> seasons;
     for (int y = 2026; y >= 2008; y--)
         seasons.push_back({y, y == 2026 || y == 2025 || y == 2021 || y == 2017 || y == 2012 || y == 2008, y == 2025});
-    tc::Cabinet cab = tc::build_cabinet(b, u, seasons, false);
+    std::vector<tc::RaceRecord> rs;
+    const char *tracks[] = {"silverstone", "interlagos", "monza", "spa", "silverstone", "interlagos", "suzuka"};
+    for (int i = 0; i < 48; i++) {
+        tc::RaceRecord r;
+        r.date = "2026-12-14";
+        r.track = tracks[i % 7];
+        r.team = i % 3 ? "ferrari_26" : "mclaren_26";
+        r.grid = i % 5 == 0 ? 1 : 4;
+        r.finish_pos = i % 3 == 0 ? 1 : i % 3 == 1 ? 3 : 8;
+        r.laps = 10;
+        r.fastest_lap = i % 4 == 0;
+        r.wet = i % 9 == 0;
+        r.length_km = 71;
+        rs.push_back(r);
+    }
+    std::vector<tc::LapLed> laps;
+    for (int i = 0; i < 212; i++)
+        laps.push_back({false, "2026-12-14", "s" + std::to_string(i / 10), i % 10});
+    auto groups = tc::build_stats(rs, laps, false);
+    tc::Cabinet cab = tc::build_cabinet(b, u, seasons, false, groups, 48);
     tc::CardRes res{"tc_bold", "tc_reg", true};
     const char *bg = argc > 3 ? argv[3] : nullptr;
 
@@ -78,12 +97,32 @@ int main(int argc, char **argv)
     cairo_surface_t *s2 = frame_with(bg);
     cairo_t *c2 = cairo_create(s2);
     tc::CabNav m;
-    m.section(-1, 8);
+    m.section(-2, 9);
     m.move(1, 0, 19, 3);
     m.move(0, 1, 19, 3);
     m.move(0, 1, 19, 3);
     m.move(0, 1, 19, 3);
     tc::draw_cabinet(c2, 1920, 1080, cab, m, res, true);
     cairo_surface_write_to_png(s2, argv[2]);
-    std::printf("%s %s\n", argv[1], argv[2]);
+    for (int which = 0; which < 2; which++) {
+        cairo_surface_t *s3 = frame_with(bg);
+        cairo_t *c3 = cairo_create(s3);
+        tc::CabNav k;
+        k.section(-1, 9);
+        if (which == 1)
+            for (int i = 0; i < 3; i++)
+                k.move_stats(cab.sections.back(), 0, 1); // 0 -> 4 -> 8 -> 9: BEST TRACK
+        else
+            k.move_stats(cab.sections.back(), 1, 0); // WINS
+        tc::draw_cabinet(c3, 1920, 1080, cab, k, res, true);
+        cairo_surface_write_to_png(s3, which ? "build/cabinet_stats_fav.png" : "build/cabinet_stats.png");
+    }
+    tc::Cabinet empty = tc::build_cabinet(b, u, seasons, false, tc::build_stats({}, {}, false), 0);
+    cairo_surface_t *s4 = frame_with(bg);
+    cairo_t *c4 = cairo_create(s4);
+    tc::CabNav e;
+    e.section(-1, 9);
+    tc::draw_cabinet(c4, 1920, 1080, empty, e, res, true);
+    cairo_surface_write_to_png(s4, "build/cabinet_stats_empty.png");
+    std::printf("%s %s + stats\n", argv[1], argv[2]);
 }

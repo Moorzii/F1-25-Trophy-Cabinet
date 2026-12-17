@@ -5,6 +5,7 @@
 #include "catalogue.hpp"
 #include "present.hpp"
 #include "records.hpp"
+#include "stats.hpp"
 #include "trophies.hpp"
 
 #include <algorithm>
@@ -38,7 +39,29 @@ struct CabSection {
     std::string summary; // "4 OF 7 UNLOCKED", "6 OF 19 WON, 1 TITLE"
     bool seasons = false;
     std::vector<CabCard> cards;
+    // STATS: groups instead of cards; list_text replaces "got / total" in the section list
+    bool stats = false;
+    std::vector<StatGroup> groups;
+    std::string list_text, empty_note;
 };
+
+// STATS: how many selectable tiles and rows, and the one at a flat index
+inline int stat_count(const CabSection &s)
+{
+    int n = 0;
+    for (const auto &g : s.groups)
+        n += int(g.lines.size());
+    return n;
+}
+inline const StatLine *stat_at(const CabSection &s, int i)
+{
+    for (const auto &g : s.groups) {
+        if (i < int(g.lines.size()))
+            return i >= 0 ? &g.lines[size_t(i)] : nullptr;
+        i -= int(g.lines.size());
+    }
+    return nullptr;
+}
 
 struct Cabinet {
     int unlocked = 0, total = int(kTrophyCount);
@@ -117,7 +140,8 @@ inline CabCard season_card(const SeasonTile &s)
 
 // The cabinet for the overlay. preview: every trophy shown unlocked (the dev switch).
 inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress, std::span<const Unlock> unlocks,
-                             std::span<const SeasonTile> seasons, bool preview)
+                             std::span<const SeasonTile> seasons, bool preview, std::span<const StatGroup> stats = {},
+                             int races = 0)
 {
     static constexpr std::pair<Category, const char *> kOrder[] = {
         {Category::wins, "WINS"},     {Category::perfection, "PERFECTION"}, {Category::places, "PLACES"},
@@ -175,6 +199,17 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
         ss.summary = std::to_string(ss.got) + " OF " + std::to_string(ss.total) + " WON" +
                      (titles ? ", " + std::to_string(titles) + (titles == 1 ? " TITLE" : " TITLES") : "");
     c.sections.push_back(std::move(ss));
+    if (!stats.empty()) {
+        CabSection st;
+        st.name = "STATS";
+        st.stats = true;
+        st.groups.assign(stats.begin(), stats.end());
+        st.list_text = std::to_string(races) + (races == 1 ? " RACE" : " RACES");
+        st.summary = races ? "FROM " + st.list_text : "NO RACES YET";
+        if (!races)
+            st.empty_note = "Race to start your stats.";
+        c.sections.push_back(std::move(st));
+    }
     return c;
 }
 
@@ -182,6 +217,9 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
 struct CabNav {
     static constexpr int kCols = 4;
     int section_index = 0, card = 0, top_row = 0;
+
+    // STATS: move to the nearest tile in that direction (defined after the layout)
+    void move_stats(const CabSection &s, int dx, int dy);
 
     void section(int d, int count)
     {
@@ -266,7 +304,73 @@ inline Area area(float sw, float sh)
         ah = sw * 9.f / 16.f;
     return {(sw - aw) / 2, (sh - ah) / 2, ah / 1080.f};
 }
+// STATS (approved mockup): group heads, then TOTALS tiles 4 across, FAVOURITES as wide rows, STREAKS 3 across.
+struct Rect {
+    float x, y, w, h;
+};
+struct StatLayout {
+    std::vector<Rect> rects; // one per line, in flat order
+    std::vector<float> heads; // each group's head baseline
+};
+inline StatLayout stat_layout(const CabSection &s)
+{
+    StatLayout L;
+    float y = 300;
+    for (const auto &g : s.groups) {
+        L.heads.push_back(y);
+        float top = y + 24, bottom = top;
+        const int n = int(g.lines.size()), cols = std::max(1, g.cols);
+        const float w = cols == 4 ? 196 : cols == 1 ? 832 : (832 - 14 * float(cols - 1)) / float(cols);
+        const float h = cols == 4 ? 96 : cols == 1 ? 52 : 70;
+        const float sx = w + (cols == 4 ? 16 : 14), sy = h + (cols == 4 ? 12 : 8);
+        for (int i = 0; i < n; i++) {
+            Rect r{kGridX + float(i % cols) * sx, top + float(i / cols) * sy, w, h};
+            L.rects.push_back(r);
+            bottom = std::max(bottom, r.y + r.h);
+        }
+        y = bottom + 40;
+    }
+    return L;
+}
 } // namespace cabl
+
+inline void CabNav::move_stats(const CabSection &s, int dx, int dy)
+{
+    auto L = cabl::stat_layout(s);
+    const int n = int(L.rects.size());
+    if (n == 0) {
+        card = 0;
+        return;
+    }
+    card = std::clamp(card, 0, n - 1);
+    const cabl::Rect a = L.rects[size_t(card)];
+    const float ax = a.x + a.w / 2, ay = a.y + a.h / 2;
+    int best = card;
+    float best_d = 1e9f, best_o = 1e9f;
+    for (int i = 0; i < n; i++) {
+        const cabl::Rect b = L.rects[size_t(i)];
+        const float bx = b.x + b.w / 2, by = b.y + b.h / 2;
+        float d, o; // distance along the move, and off it
+        if (dx) {
+            if (std::abs(by - ay) > 1 || (bx - ax) * float(dx) <= 1)
+                continue;
+            d = std::abs(bx - ax), o = 0;
+        } else if (dy) {
+            if ((by - ay) * float(dy) <= 1)
+                continue;
+            d = std::abs(by - ay), o = std::abs(bx - ax);
+        } else {
+            continue;
+        }
+        if (d < best_d - 1 || (std::abs(d - best_d) <= 1 && o < best_o)) {
+            best = i;
+            best_d = d;
+            best_o = o;
+        }
+    }
+    card = best;
+    top_row = 0;
+}
 
 // What the mouse is over.
 struct CabHit {
@@ -288,6 +392,15 @@ inline CabHit cabinet_hit(float sw, float sh, const Cabinet &c, const CabNav &n,
             return {CabHit::section, i};
     }
     const CabSection &s = c.sections[std::clamp(n.section_index, 0, int(c.sections.size()) - 1)];
+    if (s.stats) {
+        auto L = cabl::stat_layout(s);
+        for (int i = 0; i < int(L.rects.size()); i++) {
+            const cabl::Rect r = L.rects[size_t(i)];
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+                return {CabHit::card, i};
+        }
+        return h;
+    }
     const float ch = s.seasons ? kSeasonCardH : kTrophyCardH;
     const int rows = visible_rows(s.seasons), total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
     for (int i = n.top_row * CabNav::kCols; i < int(s.cards.size()); i++) {

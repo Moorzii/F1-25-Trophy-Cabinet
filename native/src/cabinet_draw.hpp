@@ -142,9 +142,14 @@ inline void sections(const Frame &F, const Cabinet &c, int selected)
         if (sel)
             rect(F, 96, y, 5, 72, kRed);
         text(F, 120, y + 32, s.name, 21, sel ? 0xFFFFFFFFu : 0xFFFFFFBFu, true);
-        text(F, 416, y + 32, std::to_string(s.got) + " / " + std::to_string(s.total), 19, sel ? 0xFFFFFFFFu : kSubText,
-             false, right);
-        bar(F, 120, y + 50, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
+        if (s.stats) {
+            text(F, 416, y + 32, s.list_text, 17, sel ? 0xFFFFFFFFu : kSubText, false, right);
+            rect(F, 120, y + 50, 296, 4, sel ? kRed : 0x9696A0FFu);
+        } else {
+            text(F, 416, y + 32, std::to_string(s.got) + " / " + std::to_string(s.total), 19,
+                 sel ? 0xFFFFFFFFu : kSubText, false, right);
+            bar(F, 120, y + 50, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
+        }
         y += kSecStep;
     }
 }
@@ -244,6 +249,79 @@ inline void details(const Frame &F, const CabSection &s, const CabCard &k, bool 
         text(F, x + w / 2, ly, k.line2, 20, kSubText, false, center);
 }
 
+// STATS: number tiles, wide favourite rows and streak tiles, then the selected one in the details panel.
+inline void stats_grid(const Frame &F, const CabSection &s, int selected)
+{
+    using namespace ov::align;
+    text(F, kGridX, 262, s.name, 26, 0xFFFFFFFFu, true);
+    text(F, 1310, 262, s.summary, 18, kSubText, false, right);
+    auto L = cabl::stat_layout(s);
+    int i = 0;
+    for (size_t g = 0; g < s.groups.size(); g++) {
+        const StatGroup &grp = s.groups[g];
+        const float hy = L.heads[g];
+        text(F, kGridX, hy, grp.name, 18, kSubText, true);
+        rect(F, kGridX, hy + 10, 832, 2, 0xFFFFFF1Fu);
+        for (const StatLine &ln : grp.lines) {
+            const cabl::Rect r = L.rects[size_t(i)];
+            rect(F, r.x, r.y, r.w, r.h, kRow);
+            if (grp.cols == 4) {
+                rect(F, r.x, r.y, r.w, 3, ln.label == "WINS" ? kRed : 0xFFFFFF59u);
+                text_fit(F, r.x + r.w / 2, r.y + 54, ln.value, 38, r.w - 16, 0xFFFFFFFFu, true, center);
+                text_fit(F, r.x + r.w / 2, r.y + 80, ln.label, 15, r.w - 16, kSubText, true, center);
+            } else if (grp.cols == 1) {
+                text(F, r.x + 24, r.y + 33, ln.label, 17, kSubText, true);
+                text_fit(F, r.x + 630, r.y + 34, ln.value, 24, 400, 0xFFFFFFFFu, true, right);
+                text(F, r.x + r.w - 20, r.y + 33, ln.sub, 17, kSubText, false, right);
+            } else {
+                float vw = text(F, r.x + 24, r.y + 48, ln.value, 34, 0xFFFFFFFFu, true);
+                text_fit(F, r.x + 24 + std::max(vw, 36.f) + 22, r.y + 44, ln.label, 16, r.w - vw - 70, kSubText, true, left);
+            }
+            if (i == selected)
+                ov::rect_outline(F.p, F.X(r.x - 2), F.Y(r.y - 2), F.L(r.w + 4), F.L(r.h + 4), F.L(3), 0xFFFFFFFFu);
+            i++;
+        }
+    }
+}
+
+inline void stats_details(const Frame &F, const CabSection &s, const StatLine *ln)
+{
+    using namespace ov::align;
+    const float x = 1340, y = 236, w = 484;
+    rect(F, x, y, w, 40, kPanel);
+    rect(F, x, y + 40, w, 592, kRow);
+    rect(F, x, y, 5, 632, kRed);
+    text(F, x + 24, y + 27, "SELECTED STAT", 18, 0xFFFFFFFFu, false);
+    if (!s.empty_note.empty()) {
+        float ly = y + 300;
+        for (const std::string &line : wrap(F, s.empty_note, 24, w - 80)) {
+            text(F, x + w / 2, ly, line, 24, kDesc, false, center);
+            ly += 32;
+        }
+        return;
+    }
+    if (!ln)
+        return;
+    text_fit(F, x + w / 2, y + 250, ln->value, ln->value.size() <= 5 ? 96 : 50, w - 40, 0xFFFFFFFFu, true, center);
+    text(F, x + w / 2, y + 310, ln->label, 22, kRed, true, center);
+    float ly = y + 380;
+    for (const std::string &line : wrap(F, ln->explain, 22, w - 80)) {
+        text(F, x + w / 2, ly, line, 22, kDesc, false, center);
+        ly += 30;
+    }
+    ly += 30;
+    bool first = true;
+    if (!ln->sub.empty() && ln->extra.empty()) {
+        text(F, x + w / 2, ly, ln->sub, 20, 0xFFFFFFFFu, false, center);
+        return;
+    }
+    for (const std::string &e : ln->extra) {
+        text(F, x + w / 2, ly, e, 20, first ? 0xFFFFFFFFu : kSubText, false, center);
+        first = false;
+        ly += 30;
+    }
+}
+
 inline void hints(const Frame &F)
 {
     using namespace ov::align;
@@ -284,7 +362,10 @@ inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Ca
     swofty::overlay::rect(p, 0, F.Y(1000), sw, F.L(10), 0x06080C5Au);
     cabd::header(F, c);
     cabd::sections(F, c, si);
-    if (!s.cards.empty()) {
+    if (s.stats) {
+        cabd::stats_grid(F, s, n.card);
+        cabd::stats_details(F, s, stat_at(s, n.card));
+    } else if (!s.cards.empty()) {
         int k = std::clamp(n.card, 0, int(s.cards.size()) - 1);
         cabd::grid(F, s, n, icons_ok);
         cabd::details(F, s, s.cards[k], icons_ok);
