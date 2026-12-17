@@ -215,3 +215,35 @@ TEST(cabinet_hit_test_sections_cards_and_scroll)
     h = tc::cabinet_hit(2560, 1080, c, n, 320 + 200, 260);
     CHECK(h.kind == tc::CabHit::section && h.index == 0);
 }
+
+// 1.1 Task 3: a stored (release) unlock keeps a trophy lit; Hall of Fame from 1.0
+TEST(stored_unlock_keeps_card_lit)
+{
+    std::vector<tc::Unlock> u{{"world_champion", "2026-12-15", "career", false}};
+    tc::Cabinet c = tc::build_cabinet(cab::board({}), u, {}, false);
+    const tc::CabCard *k = cab::find(c, "world_champion");
+    CHECK(k && k->lit && k->icon == "tc_world_champion_lit");
+    CHECK(c.unlocked == 1 && c.tier_got[int(tc::Tier::gold)] == 1);
+}
+
+TEST(hall_of_fame_from_1_0_shows_marker)
+{
+    std::vector<tc::Unlock> u{{"hall_of_fame", "2026-12-15", "race:2026-12-15:monza", false}};
+    tc::Cabinet c = tc::build_cabinet(cab::board({"maiden_win"}), u, {}, false);
+    const tc::CabCard *k = cab::find(c, "hall_of_fame");
+    CHECK(k && k->lit && k->line2 == "EARNED IN 1.0 (30 TROPHIES)");
+    auto all = cab::board({});
+    for (auto &p : all)
+        p.unlocked = true;
+    tc::Cabinet full = tc::build_cabinet(all, u, {}, false);
+    const tc::CabCard *f = cab::find(full, "hall_of_fame");
+    CHECK(f && f->line2 == "Earned at Monza");
+}
+
+TEST(dev_unlock_does_not_light)
+{
+    std::vector<tc::Unlock> u{{"world_champion", "2026-12-15", "career", true}};
+    tc::Cabinet c = tc::build_cabinet(cab::board({}), u, {}, false);
+    const tc::CabCard *k = cab::find(c, "world_champion");
+    CHECK(k && !k->lit && c.unlocked == 0);
+}

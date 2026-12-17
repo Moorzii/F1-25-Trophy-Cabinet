@@ -136,12 +136,18 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
             for (const Unlock &x : unlocks)
                 if (!x.dev && x.id == t.id)
                     u = &x;
+            // an unlock in trophies.csv stays earned, even when the rules have since grown (Hall of Fame in 1.1)
+            bool kept = u && !p.unlocked;
+            if (kept)
+                p.unlocked = true;
             if (preview && !p.unlocked) {
                 p.unlocked = true;
                 static const Unlock kPreview{"", "2026-12-13", "race:2026-12-13:interlagos", false};
                 u = &kPreview;
             }
             s.cards.push_back(cab_detail::trophy_card(t, p, u));
+            if (kept && t.id == "hall_of_fame")
+                s.cards.back().line2 = "EARNED IN 1.0 (30 TROPHIES)";
             s.total++;
             c.tier_total[int(t.tier)]++;
             if (p.unlocked) {
