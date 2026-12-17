@@ -100,3 +100,11 @@ TEST(stats_no_wins_favourite_shows_dash)
     auto g = tc::build_stats(std::vector<tc::RaceRecord>{st::race(6)}, {}, false);
     CHECK(st::line(g, "BEST TRACK")->value == "-" && st::line(g, "MOST RACED")->value == "SILVERSTONE");
 }
+
+TEST(stats_km_counts_finished_races_only)
+{
+    auto fin = st::race(5);
+    auto dnf = st::race(18, "spa", "ferrari_26", 3, tc::Finish::dnf);
+    dnf.length_km = 305;
+    CHECK(st::line(tc::build_stats(std::vector<tc::RaceRecord>{fin, dnf}, {}, false), "KM DRIVEN")->value == "100");
+}

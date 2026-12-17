@@ -133,7 +133,8 @@ inline std::vector<StatGroup> build_stats(std::span<const RaceRecord> all, std::
     const RaceRecord *latest_win = nullptr;
     for (size_t i = 0; i < rs.size(); i++) {
         const RaceRecord &r = rs[i];
-        km += r.length_km;
+        if (finished(r))
+            km += r.length_km;
         poles += r.grid == 1;
         fastest += r.fastest_lap;
         podiums += is_podium(r);
@@ -166,7 +167,7 @@ inline std::vector<StatGroup> build_stats(std::span<const RaceRecord> all, std::
     totals.lines.push_back({"LAPS LED", num(long(led.size())), "", "Laps you completed in the lead.", {}});
     totals.lines.push_back({"FASTEST LAPS", num(fastest), "", "Races where you set the fastest lap.", {}});
     totals.lines.push_back({"WET WINS", num(wet_wins), "", "Wins in wet races.", {}});
-    totals.lines.push_back({"KM DRIVEN", num(std::llround(km)), "", "Race distance in counted races.", {}});
+    totals.lines.push_back({"KM DRIVEN", num(std::llround(km)), "", "Race distance of the counted races you finished.", {}});
 
     StatGroup favs{"FAVOURITES", 1, {}};
     auto [most, most_n] = raced.top();
