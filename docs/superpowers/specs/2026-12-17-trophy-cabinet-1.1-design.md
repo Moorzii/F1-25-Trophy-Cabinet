@@ -60,6 +60,8 @@ A ninth section, **STATS**, at the bottom of the left list. It draws a single pa
 - Release records only, as for trophies (dev records are shown only in test builds, marked DEV).
 - The details panel on the right shows the selected line's explanation. Navigation is the same: up and down move through lines, and the section keys leave.
 
+Layout (approved mockup, 17 Dec: `docs/superpowers/specs/2026-12-17-stats-mockup-*.png`, `tools/screen/mockup_stats.py`): TOTALS as 8 number tiles (4 x 2, 196 x 96), FAVOURITES as 3 wide rows (832 x 52: label, value, count), BEST STREAKS as 3 tiles (268 x 70). The section list shows "N RACES" for STATS. The details panel shows the value big, the label in red, the explanation and one or two extras (the win rate and latest win for WINS; "Next best" for the favourites). The arrows move like the trophy grid (4 across in TOTALS, 1 in FAVOURITES, 3 in STREAKS, up and down between groups), and clicks select.
+
 A new, empty install shows dashes, not zeros, and the line "Race to start your stats."
 
 ## Art and layout
