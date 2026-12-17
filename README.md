@@ -1,6 +1,6 @@
 # Trophy Cabinet
 
-A Swofty Launcher addon for F1 25 (Steam). Earn 30 trophies for real feats in Grand Prix, Instant Race, Driver Career and My Team, plus a trophy for every season you have installed. When the result is final, a **TROPHY UNLOCKED** card swipes in over the celebration, and your collection lives in a trophy cabinet styled like the game's own menus, opened from a **TROPHY CABINET** entry on the main menu.
+A Swofty Launcher addon for F1 25 (Steam). Earn 40 trophies for real feats in Grand Prix, Instant Race, Driver Career and My Team, plus a trophy for every season you have installed. When the result is final, a **TROPHY UNLOCKED** card swipes in over the celebration, and your collection lives in a trophy cabinet styled like the game's own menus, opened from a **TROPHY CABINET** entry on the main menu.
 
 Offline single player only. Trophy Cabinet only reads the race: it never changes gameplay, your saves or your settings.
 
@@ -15,14 +15,19 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 | FROM THE BACK | Silver | Win from P15 or lower on the grid. |
 | PHOENIX | Bronze | Win after being P10 or lower at the end of a lap. |
 | RAIN MASTER | Bronze | Win a wet race. |
+| POLE SITTER | Bronze | Win from P1 on the grid 10 times. |
+| UNSTOPPABLE | Gold | Win five races in a row. |
+| STORM CHASER | Silver | Win five wet races. |
 | GRAND SLAM | Gold | Start from P1, win, set the fastest lap and lead every lap. |
 | LIGHTS TO FLAG | Silver | Win and lead every lap. |
 | CLEAN SHEET | Silver | Finish a race with no warnings or penalties. |
 | PURPLE PATCH | Bronze | Set the fastest lap in 10 races. |
+| CLEAN STREAK | Silver | Finish five races in a row with no warnings or penalties. |
 | MONACO CROWN | Bronze | Win at Monaco. |
 | GLOBETROTTER | Bronze | Win at 10 different circuits. |
 | GRAND TOUR | Silver | Win at 24 different circuits. |
 | TIME TRAVELLER | Silver | Win in five different seasons. |
+| HOMETOWN HERO | Bronze | Win at your team's home race (Ferrari: Monza or Imola; the British-based teams: Silverstone; Racing Bulls: Imola; Haas and Cadillac: Austin). |
 | CENTURION | Gold | Finish 100 races. |
 | PODIUM COLLECTOR | Bronze | Finish on the podium 25 times. |
 | IRON MAN | Bronze | Finish 10 races in a row. |
@@ -30,8 +35,13 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 | LEADER OF THE PACK | Silver | Lead 100 laps. |
 | CHARGE | Bronze | Finish 10 or more places higher than you started. |
 | LAST-LAP HERO | Silver | Win from P2 or lower with one lap to go. |
+| PODIUM RUN | Silver | Finish on the podium five races in a row. |
+| COMEBACK KID | Gold | Win after being P20 or lower at the end of a lap. |
+| MARATHON MAN | Silver | Finish a race of 300 km or more. |
 | TEAMMATE DESTROYER | Silver | Finish ahead of your teammate in 10 races. |
 | JOURNEYMAN | Silver | Win with five different teams. |
+| LONE WOLF | Silver | Win while your teammate finishes outside the top 10. |
+| LOYALTY | Silver | Win 20 races with the same team. |
 | ROOKIE SENSATION | Bronze | Win a race in the first season of a career. |
 | BACK TO BACK | Gold | Win the drivers' title in consecutive seasons. |
 | WORLD CHAMPION | Gold | Win a drivers' title in a career. |
@@ -56,10 +66,12 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 
 ## The cabinet
 
-Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perfection, Places, Milestones, Rivals, Career, Hall of Fame, Seasons), trophies fill the middle, and the selected trophy's details sit on the right.
+Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perfection, Places, Milestones, Rivals, Career, Hall of Fame, Seasons, Stats), trophies fill the middle, and the selected trophy's details sit on the right.
+
+**Stats** shows your totals (races, wins, podiums, poles, laps led, fastest laps, wet wins, km driven), your favourites (most-raced track, best track, best team) and your best streaks, all from the races Trophy Cabinet has counted.
 
 - **Keyboard:** arrow keys or WASD to move, Tab / Shift+Tab, Q / E or Page Up / Page Down to change section, Esc to go back.
-- **Mouse:** click a section or a trophy; click MORE ABOVE / MORE BELOW to scroll.
+- **Mouse:** click a section, a trophy or a stat; click MORE ABOVE / MORE BELOW to scroll.
 - **Controller:** d-pad to move, LB / RB to change section, B to go back.
 
 ## Settings (ADDON SETTINGS)
@@ -81,6 +93,13 @@ Two switch files in `<Swofty data folder>\addon-storage\moorzii.trophy-cabinet\`
 - `dev_any_length.txt`: 1-lap races count (as tests).
 
 ## Changelog
+
+### 1.1.0
+
+- 10 new trophies (40 in all): Pole Sitter, Unstoppable, Storm Chaser, Clean Streak, Hometown Hero, Podium Run, Comeback Kid, Marathon Man, Lone Wolf and Loyalty. Anything your race history already earns unlocks quietly the first time you load 1.1.
+- A new STATS section in the cabinet.
+- Hall of Fame now means every other trophy (39). If you earned it in 1.0, it stays earned and says so.
+- Lone Wolf counts from new races only (1.0 didn't record where your teammate finished).
 
 ### 1.0.0
 

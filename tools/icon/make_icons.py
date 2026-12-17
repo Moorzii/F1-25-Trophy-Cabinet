@@ -413,13 +413,146 @@ def g_hall_of_fame(c):
     c.fill()
 
 
+# ---- 1.1 ----------------------------------------------------------------------------------------------------
+
+def g_pole_sitter(c):
+    # a "1" in a grid box
+    c.set_line_width(9)
+    c.move_to(82, 90)
+    c.line_to(82, 178)
+    c.line_to(174, 178)
+    c.line_to(174, 90)
+    c.stroke()
+    text(c, '1', 84, y=128)
+
+
+def g_unstoppable(c):
+    # an endless loop
+    c.set_line_width(13)
+    c.move_to(C, C)
+    c.curve_to(150, 96, 192, 96, 192, C)
+    c.curve_to(192, 160, 150, 160, C, C)
+    c.curve_to(106, 96, 64, 96, 64, C)
+    c.curve_to(64, 160, 106, 160, C, C)
+    c.close_path()
+    c.set_line_join(cairo.LINE_JOIN_ROUND)
+    c.stroke()
+
+
+def g_storm_chaser(c):
+    # a cloud with rain: one path, filled once, so the dim state has no seams
+    c.new_path()
+    for x, y, r in ((100, 118, 28), (136, 102, 36), (164, 124, 24)):
+        c.new_sub_path()
+        c.arc(x, y, r, 0, 2 * math.pi)
+    c.rectangle(84, 118, 98, 30)
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
+    c.fill()
+    for x in (98, 128, 158):
+        c.move_to(x, 166)
+        c.line_to(x - 10, 190)
+    stroke(c)
+
+
+def g_clean_streak(c):
+    # three ticks in a row
+    for x in (70, 116, 162):
+        c.move_to(x - 4, 130)
+        c.line_to(x + 10, 146)
+        c.line_to(x + 30, 112)
+        c.set_line_width(11)
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.stroke()
+
+
+def g_hometown_hero(c):
+    # a house
+    c.move_to(C, 66)
+    c.line_to(188, 122)
+    c.line_to(172, 122)
+    c.line_to(172, 188)
+    c.line_to(84, 188)
+    c.line_to(84, 122)
+    c.line_to(68, 122)
+    c.close_path()
+    c.fill()
+    c.set_operator(cairo.OPERATOR_CLEAR)
+    c.rectangle(114, 144, 28, 44)
+    c.fill()
+    c.set_operator(cairo.OPERATOR_OVER)
+
+
+def g_podium_run(c):
+    # three medals in a row
+    for x in (82, C, 174):
+        c.move_to(x - 12, 82)
+        c.line_to(x, 122)
+        c.line_to(x + 12, 82)
+        c.set_line_width(7)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.stroke()
+        c.arc(x, 146, 19, 0, 2 * math.pi)
+        c.fill()
+
+
+def g_comeback_kid(c):
+    # a U-turn arrow
+    c.move_to(96, 186)
+    c.line_to(96, 116)
+    c.arc(C, 116, 32, math.pi, 0)
+    c.line_to(160, 150)
+    stroke(c)
+    c.move_to(136, 136)
+    c.line_to(160, 164)
+    c.line_to(184, 136)
+    stroke(c)
+
+
+def g_marathon_man(c):
+    text(c, '300', 62, y=118)
+    text(c, 'KM', 30, y=166)
+
+
+def g_lone_wolf(c):
+    # a wolf's head, from plain shapes
+    c.move_to(80, 70)
+    c.line_to(108, 100)
+    c.line_to(148, 100)
+    c.line_to(176, 70)
+    c.line_to(180, 128)
+    c.line_to(C, 196)
+    c.line_to(76, 128)
+    c.close_path()
+    c.fill()
+    c.set_operator(cairo.OPERATOR_CLEAR)
+    for x in (106, 150):
+        c.move_to(x - 12, 128)
+        c.line_to(x + 12, 128)
+        c.line_to(x, 138)
+        c.close_path()
+        c.fill()
+    c.set_operator(cairo.OPERATOR_OVER)
+
+
+def g_loyalty(c):
+    # a heart
+    c.move_to(C, 186)
+    c.curve_to(64, 140, 66, 82, 100, 78)
+    c.curve_to(116, 76, 126, 88, C, 98)
+    c.curve_to(130, 88, 140, 76, 156, 78)
+    c.curve_to(190, 82, 192, 140, C, 186)
+    c.close_path()
+    c.fill()
+
+
 GLYPHS = {k[2:]: v for k, v in globals().items() if k.startswith('g_')}
 
 
 def catalogue(path='native/src/catalogue.hpp'):
     text_ = open(path, encoding='utf-8').read()
     rows = re.findall(r'\{"([a-z_]+)", "[^"]+",\s*"[^"]+",\s*Category::\w+,\s*\d+,\s*Tier::(\w+)\}', text_)
-    assert len(rows) == 30, f'expected 30 trophies, found {len(rows)}'
+    assert len(rows) == 40, f'expected 40 trophies, found {len(rows)}'
     return rows
 
 
