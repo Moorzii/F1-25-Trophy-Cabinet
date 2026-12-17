@@ -150,3 +150,15 @@ TEST(card_remove_drops_queued_trophy)
     auto left = q.drain();
     CHECK(left.size() == 1 && left[0] == "clean_sheet");
 }
+
+// 1.1 final review: a correction only takes back what this race unlocked (a 1.0 Hall of Fame stays)
+TEST(correction_keeps_unlocks_from_elsewhere)
+{
+    std::vector<tc::Unlock> stored{{"hall_of_fame", "2026-12-10", "race:2026-12-10:monza", false},
+                                   {"marathon_man", "2026-12-20", "race:2026-12-20:spa", false},
+                                   {"maiden_win", "2026-12-20", "history", true}};
+    std::vector<std::string_view> revoked{"marathon_man", "hall_of_fame", "maiden_win", "podium_run"};
+    auto keep = tc::revocable(revoked, stored, "race:2026-12-20:spa");
+    // hall_of_fame: stored from another race; maiden_win: only a dev unlock, from history; podium_run: not stored
+    CHECK(keep.size() == 1 && keep[0] == "marathon_man");
+}

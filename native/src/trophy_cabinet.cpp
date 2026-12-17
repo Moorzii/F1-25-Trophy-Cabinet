@@ -1046,7 +1046,12 @@ void correct_at_end()
     }
     auto at_end = tc::derive(s.races, s.laps, s.facts, s.dev);
     tc::Revision rev = tc::revise(s.at_final, at_end);
-    for (std::string_view id : rev.revoked) {
+    const std::string source = "race:" + r->date + ":" + r->track;
+    for (std::string_view id : rev.revoked)
+        if (tc::revocable(std::span<const std::string_view>(&id, 1), s.unlocks, source).empty())
+            tlog("correction: %.*s no longer holds, but it was earned before this race, so it stays", int(id.size()),
+                 id.data());
+    for (std::string_view id : tc::revocable(rev.revoked, s.unlocks, source)) {
         s.cards.remove(id);
         s.pending_popup.erase(std::remove(s.pending_popup.begin(), s.pending_popup.end(), id), s.pending_popup.end());
         s.unlocks.erase(std::remove_if(s.unlocks.begin(), s.unlocks.end(), [&](const tc::Unlock &u) { return u.id == id; }),

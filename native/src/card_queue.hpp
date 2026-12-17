@@ -100,6 +100,18 @@ inline Revision revise(const std::array<Progress, kTrophyCount> &at_final, const
     return r;
 }
 
+// Of the revoked ids, the ones this race unlocked (a stored unlock whose source is this race). A trophy stored from
+// anywhere else, such as a Hall of Fame earned in 1.0 under the old rules, is never taken back by a correction.
+inline std::vector<std::string_view> revocable(std::span<const std::string_view> revoked, std::span<const Unlock> stored,
+                                               std::string_view source)
+{
+    std::vector<std::string_view> out;
+    for (std::string_view id : revoked)
+        if (std::any_of(stored.begin(), stored.end(), [&](const Unlock &u) { return u.id == id && u.source == source; }))
+            out.push_back(id);
+    return out;
+}
+
 // The card draws over the race HUD or the celebration cutscene after the flag, never over a menu, the pause menu
 // or a replay (the live state's hud_hidden_by bits: 1 menu, 2 cutscene, 4 replay, 16 paused).
 inline bool card_may_draw(bool hud_visible, uint8_t hidden_by)
