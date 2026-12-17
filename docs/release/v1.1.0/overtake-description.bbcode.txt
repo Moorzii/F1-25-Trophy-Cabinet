@@ -1,0 +1,29 @@
+[B]Trophy Cabinet[/B] brings achievements to F1 25. Earn [B]40 trophies[/B] for real feats in Grand Prix, Instant Race, Driver Career and My Team, plus a trophy for [B]every season you have installed[/B].
+
+[B]What you get[/B]
+[LIST]
+[*]A [B]TROPHY UNLOCKED[/B] card that swipes in over the celebration once the result is final
+[*]A [B]Trophy Cabinet[/B] on the main menu: bronze, silver and gold trophies with icons, unlock dates, where you earned them and progress. Works with keyboard, mouse and controller
+[*]A [B]Stats[/B] page: races, wins, podiums, poles, laps led, fastest laps, wet wins, km driven, your favourite tracks and team, and your best streaks
+[*]A tile for every installed season: win a race in it to light it, win its title for gold
+[/LIST]
+
+[B]Some of the trophies[/B]
+[LIST]
+[*][B]Grand Slam[/B]: start from P1, win, set the fastest lap and lead every lap
+[*][B]Comeback Kid[/B]: win after being P20 or lower at the end of a lap
+[*][B]Unstoppable[/B]: win five races in a row
+[*][B]Hometown Hero[/B]: win at your team's home race
+[*][B]Lone Wolf[/B]: win while your teammate finishes outside the top 10
+[*][B]Giant Killer[/B]: win the title with a team that started the season in the bottom three
+[*][B]Hall of Fame[/B]: unlock all the others
+[/LIST]
+
+[B]Fair play[/B]
+Offline single player only. Restarted, quit and simulated races don't count, and nor do multiplayer, co-op or split-screen sessions. Races of 25% distance or longer count by default (you can change this in the settings). It works with any seasons and tracks you have installed.
+
+[B]Settings[/B] (ADDON SETTINGS): notifications, minimum race length, detailed log. Move or hide the trophy card in the game's HUD editor.
+
+Trophy Cabinet only reads the race: it never changes gameplay, your saves or your settings.
+
+[B]Install[/B]: from the Swofty Launcher's Addon Browser, or download the zip from GitHub: [URL='https://github.com/Moorzii/F1-25-Trophy-Cabinet/releases']github.com/Moorzii/F1-25-Trophy-Cabinet[/URL]
