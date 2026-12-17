@@ -63,6 +63,13 @@ inline bool home_race(std::string_view family, std::string_view track)
         {"red_bull", "silverstone"},   {"alpine", "silverstone"},    {"racing_bulls", "imola"},
         {"haas", "austin"},            {"cadillac", "austin"}};
     std::string f = low(family), t = low(track);
+    // the same circuit under the game's other naming style (some tracks go by place, "brazil", "melbourne")
+    if (t == "texas" || t == "cota" || t == "usa")
+        t = "austin";
+    else if (t == "great_britain" || t == "britain")
+        t = "silverstone";
+    else if (t == "italy")
+        t = "monza";
     for (const auto &[fam, trk] : kHome)
         if (f == fam && t == trk)
             return true;

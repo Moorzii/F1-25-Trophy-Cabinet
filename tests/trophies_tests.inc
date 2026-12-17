@@ -612,3 +612,11 @@ TEST(hall_of_fame_needs_39)
     auto hof = der::get(tc::derive({}, {}, {}), "hall_of_fame");
     CHECK(hof.target == 39 && !hof.unlocked);
 }
+
+TEST(hometown_hero_accepts_track_name_styles)
+{
+    // the game names some tracks by place ("brazil", "melbourne"): Austin may be "texas", Silverstone "great_britain"
+    CHECK(tc::home_race("haas", "texas") && tc::home_race("cadillac", "austin"));
+    CHECK(tc::home_race("mclaren", "great_britain") && tc::home_race("williams", "silverstone"));
+    CHECK(tc::home_race("ferrari", "italy") && !tc::home_race("ferrari", "texas"));
+}
