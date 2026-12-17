@@ -586,3 +586,25 @@ TEST(season_key_uses_year_in_gp)
     CHECK(tc::season_key(false, 2012, "pkg/x") == "y2012");
     CHECK(tc::season_key(false, 2025, "") == "y2025");
 }
+
+TEST(tracker_records_teammate_finish)
+{
+    auto run = [](bool has_mate, int mate_pos, uint8_t mate_status) {
+        tc::RaceTracker t;
+        tc::Context c = trk::ctx();
+        if (has_mate)
+            c.teammate_vehicle = trk::kMate;
+        t.begin(c);
+        t.frame(trk::snap(1, 0));
+        tc::SessionSnap end = trk::snap(1, 1, 3);
+        end.cars[0].position = 1;
+        end.cars[1].position = mate_pos;
+        end.cars[1].result_status = mate_status;
+        t.frame(end);
+        auto r = trk::rec(t.settle());
+        return r ? r->teammate_pos : -1;
+    };
+    CHECK(run(true, 11, 3) == 11);
+    CHECK(run(true, 11, 4) == 99);
+    CHECK(run(false, 11, 3) == 0);
+}

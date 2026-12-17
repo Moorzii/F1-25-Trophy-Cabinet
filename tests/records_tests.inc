@@ -49,7 +49,7 @@ TEST(race_line_round_trip)
     CHECK(back.has_value());
     if (!back)
         return;
-    CHECK(back->version == 2 && !back->dev && back->date == "2026-12-13" && back->mode == tc::Mode::driver);
+    CHECK(back->version == 3 && !back->dev && back->date == "2026-12-13" && back->mode == tc::Mode::driver);
     CHECK(back->career_key == "dc-00020001" && back->season_index == 1 && back->season_year == 2026);
     CHECK(back->season_key == "y2026" && back->track == "monaco" && back->team == "ferrari_2026");
     CHECK(back->grid == 3 && back->finish_pos == 1 && back->status == tc::Finish::finished);
@@ -68,7 +68,7 @@ TEST(bad_lines_skipped)
     std::string good = tc::to_line(sample_race());
     std::string truncated = good.substr(0, good.size() / 2);
     std::string future = good;
-    future.replace(0, 1, "3"); // version 3: from a later build
+    future.replace(0, 1, "4"); // version 4: from a later build
     std::string text = good + "\r\n\n" + good + "\n" + future + "\n" + truncated;
     auto loaded = tc::load_races(text);
     CHECK(loaded.rows.size() == 2);
@@ -110,7 +110,7 @@ TEST(length_is_locale_free)
     tc::RaceRecord r = sample_race();
     r.length_km = 305.25f;
     std::string line = tc::to_line(r);
-    std::string tail = ",-1,0"; // version 2: others_out and p_penultimate follow the length
+    std::string tail = ",-1,0,0"; // version 3: others_out, p_penultimate and teammate_pos follow the length
     CHECK(line.size() > 10 && line.substr(line.size() - tail.size()) == tail);
     std::string head = line.substr(0, line.size() - tail.size());
     CHECK(head.substr(head.size() - 5) == "305.2" || head.substr(head.size() - 5) == "305.3");
@@ -128,7 +128,7 @@ TEST(v2_round_trips)
     r.others_out = 5;
     r.p_penultimate = 2;
     auto back = tc::race_from_line(tc::to_line(r));
-    CHECK(back && back->version == 2 && back->others_out == 5 && back->p_penultimate == 2);
+    CHECK(back && back->version == 3 && back->others_out == 5 && back->p_penultimate == 2);
     r.others_out = -1;
     r.p_penultimate = 0;
     auto unknown = tc::race_from_line(tc::to_line(r));
@@ -178,4 +178,24 @@ TEST(without_unlock_keeps_cut_off_last_line)
 {
     std::string text = "survivor,2026-12-14,career,n\nmaiden_win,2026-12-13,career,n";
     CHECK(tc::without_unlock(text, "survivor") == "maiden_win,2026-12-13,career,n");
+}
+
+// 1.1 Task 1: version 3 adds teammate_pos
+static const char *kV2Line =
+    "2,n,2026-12-14,g,,-1,2026,y2026,brazil,red_bull_26,2,1,3,1,1,y,n,n,y,1,4.3,0,0";
+
+TEST(records_v3_round_trips_teammate_pos)
+{
+    tc::RaceRecord r = sample_race();
+    r.teammate_pos = 12;
+    std::string line = tc::to_line(r);
+    CHECK(std::count(line.begin(), line.end(), ',') == 23);
+    auto back = tc::race_from_line(line);
+    CHECK(back && back->version == 3 && back->teammate_pos == 12);
+}
+
+TEST(records_v2_line_loads_with_teammate_pos_zero)
+{
+    auto r = tc::race_from_line(kV2Line);
+    CHECK(r && r->version == 2 && r->teammate_pos == 0 && r->track == "brazil");
 }

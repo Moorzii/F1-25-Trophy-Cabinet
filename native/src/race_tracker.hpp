@@ -327,6 +327,14 @@ public:
             r.beat_teammate = 'y';
         else
             r.beat_teammate = mate_pos_ > 0 && r.finish_pos < mate_pos_ ? 'y' : 'n';
+        if (!ctx_.teammate_vehicle)
+            r.teammate_pos = 0;
+        else if (mate_status_ == 3)
+            r.teammate_pos = mate_pos_ > 0 ? mate_pos_ : 0;
+        else if (mate_status_ >= 4 && mate_status_ <= 7)
+            r.teammate_pos = 99;
+        else
+            r.teammate_pos = 0;
         r.length_km = length_m() / 1000.f;
         r.others_out = others_out();
         // the counter reaching the last lap's number starts the last lap: that sample is the position at the

@@ -15,7 +15,7 @@ enum class Mode : char { gp = 'g', driver = 'd', my_team = 'm' };
 enum class Finish : uint8_t { finished = 3, dnf = 4, dsq = 5, nc = 6, retired = 7 };
 
 struct RaceRecord {
-    int version = 2; // 1: 21 fields; 2: adds others_out and p_penultimate
+    int version = 3; // 1: 21 fields; 2: adds others_out and p_penultimate; 3: adds teammate_pos
     bool dev = false;
     std::string date; // YYYY-MM-DD
     Mode mode = Mode::gp;
@@ -33,6 +33,7 @@ struct RaceRecord {
     float length_km = 0;
     int others_out = -1;  // rivals who didn't finish (DNF, DSQ, NC, retired); -1: unknown (version 1)
     int p_penultimate = 0; // your position at the end of the second-to-last lap; 0: unknown
+    int teammate_pos = 0;  // where your teammate finished; 99: didn't finish; 0: unknown or no teammate
 };
 
 struct LapLed {
@@ -130,14 +131,14 @@ inline std::string to_line(const RaceRecord &r)
     char len[32];
     auto res = std::to_chars(len, len + sizeof len - 1, r.length_km, std::chars_format::fixed, 1);
     *res.ptr = 0;
-    std::string s = std::to_string(r.version) + ',' + (r.dev ? 'y' : 'n') + ',' + detail::clean(r.date) + ',' +
+    std::string s = std::string("3") + ',' + (r.dev ? 'y' : 'n') + ',' + detail::clean(r.date) + ',' +
                     char(r.mode) + ',' + detail::clean(r.career_key) + ',' + std::to_string(r.season_index) + ',' +
                     std::to_string(r.season_year) + ',' + detail::clean(r.season_key) + ',' + detail::clean(r.track) +
                     ',' + detail::clean(r.team) + ',' + std::to_string(r.grid) + ',' + std::to_string(r.finish_pos) +
                     ',' + std::to_string(int(r.status)) + ',' + std::to_string(r.laps) + ',' +
                     std::to_string(r.laps_led) + ',' + (r.fastest_lap ? 'y' : 'n') + ',' + (r.wet ? 'y' : 'n') + ',' +
                     (r.clean ? 'y' : 'n') + ',' + r.beat_teammate + ',' + std::to_string(r.lowest_pos) + ',' + len + ',' +
-                    std::to_string(r.others_out) + ',' + std::to_string(r.p_penultimate);
+                    std::to_string(r.others_out) + ',' + std::to_string(r.p_penultimate) + ',' + std::to_string(r.teammate_pos);
     return s;
 }
 
@@ -147,7 +148,8 @@ inline std::optional<RaceRecord> race_from_line(std::string_view line)
     RaceRecord r;
     int status = 0;
     if (f.empty() || !detail::to_int(f[0], r.version) || (r.version == 1 && f.size() != 21) ||
-        (r.version == 2 && f.size() != 23) || (r.version != 1 && r.version != 2) || !detail::to_flag(f[1], r.dev) ||
+        (r.version == 2 && f.size() != 23) || (r.version == 3 && f.size() != 24) ||
+        (r.version < 1 || r.version > 3) || !detail::to_flag(f[1], r.dev) ||
         f[2].size() != 10)
         return std::nullopt;
     r.date = f[2];
@@ -178,6 +180,9 @@ inline std::optional<RaceRecord> race_from_line(std::string_view line)
         r.p_penultimate = 0;
     } else if (!detail::to_int(f[21], r.others_out) || !detail::to_int(f[22], r.p_penultimate) || r.others_out < -1 ||
                r.p_penultimate < 0)
+        return std::nullopt;
+    r.teammate_pos = 0;
+    if (r.version == 3 && (!detail::to_int(f[23], r.teammate_pos) || r.teammate_pos < 0 || r.teammate_pos > 99))
         return std::nullopt;
     return r;
 }
