@@ -62,10 +62,10 @@ SWOFTY_SETTING(bool, detailed_log, false);
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.0.0";
+constexpr const char *kVersion = "v1.1.0-tc1";
 constexpr bool kTestBuild = true;
 #else
-constexpr const char *kVersion = "v1.0.0";
+constexpr const char *kVersion = "v1.1.0";
 constexpr bool kTestBuild = false;
 #endif
 

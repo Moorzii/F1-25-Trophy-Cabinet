@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "moorzii.trophy-cabinet",
   "name": "Trophy Cabinet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Moorzii",
   "description": "Earn 40 trophies and a trophy for every season you own, in Grand Prix, Career, My Team and Instant Race. A card swipes in when you earn one, and your cabinet and stats live on the main menu.",
   "license": "MIT",
