@@ -138,17 +138,17 @@ inline void sections(const Frame &F, const Cabinet &c, int selected)
     for (int i = 0; i < int(c.sections.size()); i++) {
         const CabSection &s = c.sections[i];
         bool sel = i == selected;
-        rect(F, 96, y, 340, 72, sel ? kRow : kPanelSoft);
+        rect(F, 96, y, 340, kSecH, sel ? kRow : kPanelSoft);
         if (sel)
-            rect(F, 96, y, 5, 72, kRed);
-        text(F, 120, y + 32, s.name, 21, sel ? 0xFFFFFFFFu : 0xFFFFFFBFu, true);
-        if (s.stats) {
-            text(F, 416, y + 32, s.list_text, 17, sel ? 0xFFFFFFFFu : kSubText, false, right);
-            rect(F, 120, y + 50, 296, 4, sel ? kRed : 0x9696A0FFu);
+            rect(F, 96, y, 5, kSecH, kRed);
+        text(F, 120, y + 30, s.name, 21, sel ? 0xFFFFFFFFu : 0xFFFFFFBFu, true);
+        if (s.stats || s.tracks) {
+            text(F, 416, y + 30, s.list_text, 17, sel ? 0xFFFFFFFFu : kSubText, false, right);
+            rect(F, 120, y + 46, 296, 4, sel ? kRed : 0x9696A0FFu);
         } else {
-            text(F, 416, y + 32, std::to_string(s.got) + " / " + std::to_string(s.total), 19,
+            text(F, 416, y + 30, std::to_string(s.got) + " / " + std::to_string(s.total), 19,
                  sel ? 0xFFFFFFFFu : kSubText, false, right);
-            bar(F, 120, y + 50, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
+            bar(F, 120, y + 46, 296, 4, s.total ? float(s.got) / float(s.total) : 0.f, sel ? kRed : 0x9696A0FFu);
         }
         y += kSecStep;
     }
@@ -197,20 +197,81 @@ inline void card(const Frame &F, const CabCard &k, float x, float y, bool season
         ov::rect_outline(F.p, F.X(x - 3), F.Y(y - 3), F.L(w + 6), F.L(h + 6), F.L(3), 0xFFFFFFFFu);
 }
 
+// TRACKS: a circuit's tile (approved 1.2 mockup): name, wins big, races and best finish.
+inline void track_tile(const Frame &F, const TrackRow &t, float x, float y, bool focused)
+{
+    using namespace ov::align;
+    const float w = kTileW, h = kTrackCardH;
+    rect(F, x, y, w, h, kRow);
+    rect(F, x, y, w, 3, t.wins ? tier_rgba(Tier::gold) : t.podiums ? 0xFFFFFFE6u : 0x787882E6u);
+    text_fit(F, x + w / 2, y + 40, t.name, t.name.size() <= 11 ? 20 : 16, w - 16, 0xFFFFFFFFu, true, center);
+    text(F, x + w / 2, y + 104, std::to_string(t.wins), 52, t.wins ? 0xFFFFFFFFu : kSubText, true, center);
+    text(F, x + w / 2, y + 128, t.wins == 1 ? "WIN" : "WINS", 15, kSubText, true, center);
+    text_fit(F, x + w / 2, y + 156, t.tile_line, 15, w - 16, kSubText, false, center);
+    if (focused)
+        ov::rect_outline(F.p, F.X(x - 2), F.Y(y - 2), F.L(w + 4), F.L(h + 4), F.L(3), 0xFFFFFFFFu);
+}
+
+inline void track_details(const Frame &F, const CabSection &s, int i)
+{
+    using namespace ov::align;
+    const float x = 1340, y = 236, w = 484;
+    rect(F, x, y, w, 40, kPanel);
+    rect(F, x, y + 40, w, 592, kRow);
+    const TrackRow *t = i >= 0 && i < int(s.track_rows.size()) ? &s.track_rows[size_t(i)] : nullptr;
+    rect(F, x, y, 5, 632, t && t->wins ? tier_rgba(Tier::gold) : kRed);
+    text(F, x + 24, y + 27, "SELECTED TRACK", 18, 0xFFFFFFFFu, false);
+    if (!t) {
+        float ly = y + 300;
+        for (const std::string &line : wrap(F, s.empty_note, 24, w - 80)) {
+            text(F, x + w / 2, ly, line, 24, kDesc, false, center);
+            ly += 32;
+        }
+        return;
+    }
+    text_fit(F, x + w / 2, y + 120, t->name, 50, w - 40, 0xFFFFFFFFu, true, center);
+    std::string tag = track_tag(s, i);
+    if (!tag.empty())
+        text(F, x + w / 2, y + 160, tag, 20, tag == "YOUR BEST TRACK" ? tier_rgba(Tier::gold) : kSubText, true, center);
+    const std::pair<const char *, std::string> rows[] = {
+        {"RACES", std::to_string(t->races)},
+        {"WINS", std::to_string(t->wins)},
+        {"PODIUMS", std::to_string(t->podiums)},
+        {"BEST FINISH", t->best ? "P" + std::to_string(t->best) : std::string("-")},
+        {"POLES", std::to_string(t->poles)},
+        {"FASTEST LAPS", std::to_string(t->fastest)}};
+    float ry = y + 210;
+    for (const auto &[k, v] : rows) {
+        text(F, x + 40, ry, k, 18, kSubText, true);
+        text(F, x + w - 40, ry, v, 20, 0xFFFFFFFFu, true, right);
+        rect(F, x + 40, ry + 12, w - 80, 1, 0xFFFFFF14u);
+        ry += 40;
+    }
+    text(F, x + 40, y + 474, "LAST TIME", 18, kSubText, true);
+    text_fit(F, x + 40, y + 504, t->last_time, 20, w - 80, kDesc, false, left);
+    if (!t->earned.empty()) {
+        text(F, x + 40, y + 552, "EARNED HERE", 18, kSubText, true);
+        text_fit(F, x + 40, y + 582, earned_line(*t), 20, w - 80, kDesc, false, left);
+    }
+}
+
 inline void grid(const Frame &F, const CabSection &s, const CabNav &n, bool icons_ok)
 {
     using namespace ov::align;
     text(F, kGridX, 262, s.name, 26, 0xFFFFFFFFu, true);
     text(F, 1310, 262, s.summary, 18, kSubText, false, right);
-    const float h = s.seasons ? kSeasonCardH : kTrophyCardH;
-    const int rows = visible_rows(s.seasons);
+    const float h = cabl::card_h(s);
+    const int rows = cabl::visible_rows_for(s);
     for (int i = n.top_row * CabNav::kCols; i < int(s.cards.size()); i++) {
         int row = i / CabNav::kCols - n.top_row;
         if (row >= rows)
             break;
         float x = kGridX + float(i % CabNav::kCols) * (kTileW + kTileGap);
         float y = kGridY + float(row) * (h + kRowGap);
-        card(F, s.cards[i], x, y, s.seasons, i == n.card, icons_ok);
+        if (s.tracks)
+            track_tile(F, s.track_rows[size_t(i)], x, y, i == n.card);
+        else
+            card(F, s.cards[i], x, y, s.seasons, i == n.card, icons_ok);
     }
     int total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
     if (n.top_row > 0)
@@ -344,7 +405,7 @@ inline void hints(const Frame &F)
 } // namespace cabd
 
 // Visible rows of cards for a section, for CabNav::move.
-inline int cabinet_visible_rows(const CabSection &s) { return cabl::visible_rows(s.seasons); }
+inline int cabinet_visible_rows(const CabSection &s) { return cabl::visible_rows_for(s); }
 
 // The whole cabinet on a sw x sh screen. icons_ok: the icon images are loaded.
 inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Cabinet &c, const CabNav &n,
@@ -365,6 +426,14 @@ inline void draw_cabinet(swofty::overlay::Paint *p, float sw, float sh, const Ca
     if (s.stats) {
         cabd::stats_grid(F, s, n.card);
         cabd::stats_details(F, s, stat_at(s, n.card));
+    } else if (s.tracks) {
+        if (!s.cards.empty())
+            cabd::grid(F, s, n, icons_ok);
+        else {
+            cabd::text(F, cabd::kGridX, 262, s.name, 26, 0xFFFFFFFFu, true);
+            cabd::text(F, 1310, 262, s.summary, 18, cabd::kSubText, false, swofty::overlay::align::right);
+        }
+        cabd::track_details(F, s, s.cards.empty() ? -1 : std::clamp(n.card, 0, int(s.cards.size()) - 1));
     } else if (!s.cards.empty()) {
         int k = std::clamp(n.card, 0, int(s.cards.size()) - 1);
         cabd::grid(F, s, n, icons_ok);

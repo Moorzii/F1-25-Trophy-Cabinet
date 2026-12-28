@@ -6,6 +6,7 @@
 #include "present.hpp"
 #include "records.hpp"
 #include "stats.hpp"
+#include "tracks.hpp"
 #include "trophies.hpp"
 
 #include <algorithm>
@@ -42,6 +43,9 @@ struct CabSection {
     // STATS: groups instead of cards; list_text replaces "got / total" in the section list
     bool stats = false;
     std::vector<StatGroup> groups;
+    // TRACKS: one row per circuit; cards holds a matching tile per row so the grid, scrolling and clicks are shared
+    bool tracks = false;
+    std::vector<TrackRow> track_rows;
     std::string list_text, empty_note;
 };
 
@@ -141,7 +145,7 @@ inline CabCard season_card(const SeasonTile &s)
 // The cabinet for the overlay. preview: every trophy shown unlocked (the dev switch).
 inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress, std::span<const Unlock> unlocks,
                              std::span<const SeasonTile> seasons, bool preview, std::span<const StatGroup> stats = {},
-                             int races = 0)
+                             int races = 0, std::span<const TrackRow> tracks = {})
 {
     static constexpr std::pair<Category, const char *> kOrder[] = {
         {Category::wins, "WINS"},     {Category::perfection, "PERFECTION"}, {Category::places, "PLACES"},
@@ -200,6 +204,27 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
                      (titles ? ", " + std::to_string(titles) + (titles == 1 ? " TITLE" : " TITLES") : "");
     c.sections.push_back(std::move(ss));
     if (!stats.empty()) {
+        CabSection tk;
+        tk.name = "TRACKS";
+        tk.tracks = true;
+        tk.track_rows.assign(tracks.begin(), tracks.end());
+        int won_at = 0;
+        for (const TrackRow &t : tk.track_rows) {
+            CabCard k;
+            k.id = t.key;
+            k.name = t.name;
+            k.status = t.tile_line;
+            k.lit = t.wins > 0;
+            k.tier = t.wins ? Tier::gold : t.podiums ? Tier::silver : Tier::bronze;
+            tk.cards.push_back(std::move(k));
+            won_at += t.wins > 0;
+        }
+        const int n = int(tk.track_rows.size());
+        tk.list_text = std::to_string(n) + (n == 1 ? " TRACK" : " TRACKS");
+        tk.summary = n ? std::to_string(n) + " RACED, " + std::to_string(won_at) + " WON AT" : "NO RACES YET";
+        if (!n)
+            tk.empty_note = "Race to start your track diary.";
+        c.sections.push_back(std::move(tk));
         CabSection st;
         st.name = "STATS";
         st.stats = true;
@@ -214,6 +239,26 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
 }
 
 // The player's place: the section, the selected card and the first visible row. Four cards to a row.
+// TRACKS: the details panel's tag for a row: the best track (most wins, a tie to the most recent), else the most
+// raced (the first row), else nothing.
+inline std::string track_tag(const CabSection &s, int i)
+{
+    if (i < 0 || i >= int(s.track_rows.size()))
+        return {};
+    int best = -1;
+    for (int k = 0; k < int(s.track_rows.size()); k++) {
+        const TrackRow &t = s.track_rows[size_t(k)];
+        if (t.wins && (best < 0 || t.wins > s.track_rows[size_t(best)].wins ||
+                       (t.wins == s.track_rows[size_t(best)].wins && t.last_index > s.track_rows[size_t(best)].last_index)))
+            best = k;
+    }
+    if (i == best)
+        return "YOUR BEST TRACK";
+    if (i == 0)
+        return "MOST RACED";
+    return {};
+}
+
 struct CabNav {
     static constexpr int kCols = 4;
     int section_index = 0, card = 0, top_row = 0;
@@ -280,16 +325,15 @@ private:
 // ---- layout, shared by the drawing and the mouse (design units: 1920x1080 in the screen's 16:9 area) ----
 
 namespace cabl {
-inline constexpr float kSecX = 96, kSecY = 236, kSecW = 340, kSecH = 72, kSecStep = 80;
+inline constexpr float kSecX = 96, kSecY = 236, kSecW = 340, kSecH = 64, kSecStep = 72;
 inline constexpr float kGridX = 470, kGridY = 292, kGridBottom = 868, kTileW = 196, kTileGap = 16;
-inline constexpr float kTrophyCardH = 236, kSeasonCardH = 176, kRowGap = 20;
+inline constexpr float kTrophyCardH = 236, kSeasonCardH = 176, kTrackCardH = 172, kRowGap = 20;
 inline constexpr float kMoreX = 890, kMoreAboveY = 278, kMoreBelowY = 902; // the scroll markers' centres
 
-inline int visible_rows(bool seasons)
-{
-    float h = seasons ? kSeasonCardH : kTrophyCardH;
-    return std::max(1, int((kGridBottom - kGridY + kRowGap) / (h + kRowGap)));
-}
+inline int rows_for_height(float h) { return std::max(1, int((kGridBottom - kGridY + kRowGap) / (h + kRowGap))); }
+inline int visible_rows(bool seasons) { return rows_for_height(seasons ? kSeasonCardH : kTrophyCardH); }
+inline float card_h(const CabSection &s) { return s.tracks ? kTrackCardH : s.seasons ? kSeasonCardH : kTrophyCardH; }
+inline int visible_rows_for(const CabSection &s) { return rows_for_height(card_h(s)); }
 
 // The 16:9 area the game draws its menus in, and its scale.
 struct Area {
@@ -401,8 +445,8 @@ inline CabHit cabinet_hit(float sw, float sh, const Cabinet &c, const CabNav &n,
         }
         return h;
     }
-    const float ch = s.seasons ? kSeasonCardH : kTrophyCardH;
-    const int rows = visible_rows(s.seasons), total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
+    const float ch = card_h(s);
+    const int rows = visible_rows_for(s), total_rows = (int(s.cards.size()) + CabNav::kCols - 1) / CabNav::kCols;
     for (int i = n.top_row * CabNav::kCols; i < int(s.cards.size()); i++) {
         int row = i / CabNav::kCols - n.top_row;
         if (row >= rows)

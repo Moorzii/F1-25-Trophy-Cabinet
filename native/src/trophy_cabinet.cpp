@@ -524,16 +524,20 @@ void publish_cabinet()
         }
     auto stats = tc::build_stats(s.races, s.laps, s.dev);
     int races = tc::stats_race_count(s.races, s.dev);
-    auto cab = std::make_shared<tc::Cabinet>(tc::build_cabinet(s.progress, s.unlocks, tiles, preview, stats, races));
-    if (s.dev && !cab->sections.empty() && cab->sections.back().stats) // a test build's switches count test races
-        cab->sections.back().summary += "  (DEV)";
+    auto tracks = tc::build_tracks(s.races, s.unlocks, s.dev);
+    auto cab = std::make_shared<tc::Cabinet>(
+        tc::build_cabinet(s.progress, s.unlocks, tiles, preview, stats, races, tracks));
+    if (s.dev) // a test build's switches count test races in STATS and TRACKS
+        for (auto &sec : cab->sections)
+            if (sec.stats || sec.tracks)
+                sec.summary += "  (DEV)";
     if (detailed_log || preview) {
         const tc::CabSection *seasons = nullptr;
         for (const auto &sec : cab->sections)
             if (sec.seasons)
                 seasons = &sec;
-        tlog("cabinet: %d / %d trophies, seasons %d / %d won, stats from %d race(s)%s", cab->unlocked, cab->total,
-             seasons ? seasons->got : 0, seasons ? seasons->total : 0, races,
+        tlog("cabinet: %d / %d trophies, seasons %d / %d won, stats from %d race(s), %zu track(s)%s", cab->unlocked, cab->total,
+             seasons ? seasons->got : 0, seasons ? seasons->total : 0, races, tracks.size(),
              preview ? " (dev preview: every trophy shown unlocked)" : "");
     }
     std::lock_guard lock(g_cab_mu);

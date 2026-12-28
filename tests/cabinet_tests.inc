@@ -200,7 +200,7 @@ TEST(cabinet_hit_test_sections_cards_and_scroll)
     // 1920x1080: the design units are pixels
     auto h = tc::cabinet_hit(1920, 1080, c, n, 200, 260); // the WINS row
     CHECK(h.kind == tc::CabHit::section && h.index == 0);
-    h = tc::cabinet_hit(1920, 1080, c, n, 200, 820); // the SEASONS row
+    h = tc::cabinet_hit(1920, 1080, c, n, 200, 760); // the SEASONS row (1.2: rows on a 72 step)
     CHECK(h.kind == tc::CabHit::section && h.index == 7);
     h = tc::cabinet_hit(1920, 1080, c, n, 470 + 212 + 50, 292 + 100); // second card of WINS
     CHECK(h.kind == tc::CabHit::card && h.index == 1);
@@ -265,19 +265,20 @@ inline tc::Cabinet with_stats(int races)
         rs.push_back(r);
     }
     auto groups = tc::build_stats(rs, {}, false);
-    return tc::build_cabinet(board({}), {}, {}, false, groups, races);
+    auto tracks = tc::build_tracks(rs, {}, false);
+    return tc::build_cabinet(board({}), {}, {}, false, groups, races, tracks);
 }
 } // namespace cab
 
 TEST(stats_section_is_last_and_navigates_lines)
 {
     tc::Cabinet c = cab::with_stats(5);
-    CHECK(c.sections.size() == 9);
+    CHECK(c.sections.size() == 10);
     const tc::CabSection &s = c.sections.back();
     CHECK(s.name == "STATS" && s.stats && s.list_text == "5 RACES" && s.summary == "FROM 5 RACES");
     CHECK(tc::stat_count(s) == 14);
     tc::CabNav n;
-    n.section_index = 8;
+    n.section_index = 9;
     n.move_stats(s, 0, 1);
     CHECK(n.card == 4);
     n.move_stats(s, 0, 1);
@@ -307,7 +308,7 @@ TEST(stats_click_selects_line)
 {
     tc::Cabinet c = cab::with_stats(3);
     tc::CabNav n;
-    n.section_index = 8;
+    n.section_index = 9;
     auto items = tc::cabl::stat_layout(c.sections.back());
     CHECK(items.rects.size() == 14 && items.heads.size() == 3);
     auto r = items.rects[9]; // BEST TRACK
@@ -323,4 +324,76 @@ TEST(stats_empty_panel_message)
     CHECK(s.list_text == "0 RACES" && s.summary == "NO RACES YET" && s.empty_note == "Race to start your stats.");
     tc::Cabinet none = tc::build_cabinet(cab::board({}), {}, {}, false);
     CHECK(none.sections.size() == 8);
+}
+
+// 1.2: the TRACKS section
+namespace cab {
+inline tc::Cabinet with_tracks(int n_tracks)
+{
+    std::vector<tc::RaceRecord> rs;
+    for (int i = 0; i < n_tracks; i++)
+        for (int k = 0; k <= (i == 2 ? 3 : 0); k++) { // track 2 raced most
+            tc::RaceRecord r;
+            r.date = "2026-12-14";
+            r.track = "track" + std::to_string(i);
+            r.team = "ferrari_26";
+            r.finish_pos = i == 1 ? 1 : (i == 2 ? 4 : 2);
+            r.grid = 3;
+            r.laps = 10;
+            r.length_km = 100;
+            rs.push_back(r);
+        }
+    return tc::build_cabinet(board({}), {}, {}, false, tc::build_stats(rs, {}, false), int(rs.size()),
+                             tc::build_tracks(rs, {}, false));
+}
+inline const tc::CabSection *section(const tc::Cabinet &c, std::string_view name)
+{
+    for (const auto &s : c.sections)
+        if (s.name == name)
+            return &s;
+    return nullptr;
+}
+} // namespace cab
+
+TEST(tracks_section_sits_before_stats)
+{
+    tc::Cabinet c = cab::with_tracks(5);
+    CHECK(c.sections.size() == 10 && c.sections[8].name == "TRACKS" && c.sections[9].name == "STATS");
+    const tc::CabSection &t = c.sections[8];
+    CHECK(t.tracks && t.track_rows.size() == 5 && t.cards.size() == 5);
+    CHECK(t.list_text == "5 TRACKS");
+    CHECK(t.summary == "5 RACED, 1 WON AT");
+    CHECK(t.track_rows[0].key == "track2" && t.cards[0].name == "TRACK2");
+    // tags: the best track (most wins) and the most raced
+    CHECK(tc::track_tag(t, 0) == "MOST RACED");
+    int won = -1;
+    for (int i = 0; i < 5; i++)
+        if (t.track_rows[size_t(i)].wins)
+            won = i;
+    CHECK(won >= 0 && tc::track_tag(t, won) == "YOUR BEST TRACK" && tc::track_tag(t, 4 == won ? 3 : 4).empty());
+}
+
+TEST(tracks_section_empty)
+{
+    tc::Cabinet c = cab::with_stats(0);
+    const tc::CabSection *t = cab::section(c, "TRACKS");
+    CHECK(t && t->list_text == "0 TRACKS" && t->summary == "NO RACES YET" &&
+          t->empty_note == "Race to start your track diary.");
+}
+
+TEST(tracks_grid_scrolls_and_hits_like_cards)
+{
+    tc::Cabinet c = cab::with_tracks(14);
+    tc::CabNav n;
+    n.section_index = 8;
+    const tc::CabSection &t = c.sections[8];
+    CHECK(tc::cabl::card_h(t) == 172 && tc::cabl::visible_rows_for(t) == 3);
+    // the second row's first tile
+    float y = tc::cabl::kGridY + 172 + tc::cabl::kRowGap + 10;
+    tc::CabHit h = tc::cabinet_hit(1920, 1080, c, n, tc::cabl::kGridX + 10, y);
+    CHECK(h.kind == tc::CabHit::card && h.index == 4);
+    // the tenth section's row in the tighter list
+    tc::CabHit sh = tc::cabinet_hit(1920, 1080, c, n, 200, tc::cabl::kSecY + 9 * tc::cabl::kSecStep + 10);
+    CHECK(sh.kind == tc::CabHit::section && sh.index == 9);
+    CHECK(tc::cabl::kSecY + 9 * tc::cabl::kSecStep + tc::cabl::kSecH <= 1000);
 }

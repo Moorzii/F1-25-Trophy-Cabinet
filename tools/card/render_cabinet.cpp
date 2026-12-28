@@ -82,7 +82,9 @@ int main(int argc, char **argv)
     for (int i = 0; i < 212; i++)
         laps.push_back({false, "2026-12-14", "s" + std::to_string(i / 10), i % 10});
     auto groups = tc::build_stats(rs, laps, false);
-    tc::Cabinet cab = tc::build_cabinet(b, u, seasons, false, groups, 48);
+    std::vector<tc::Unlock> wu{{"rain_master", "2026-12-17", "race:2026-12-14:interlagos", false},
+                               {"hat_trick", "2026-12-14", "race:2026-12-14:interlagos", false}};
+    tc::Cabinet cab = tc::build_cabinet(b, u, seasons, false, groups, 48, tc::build_tracks(rs, wu, false));
     tc::CardRes res{"tc_bold", "tc_reg", true};
     const char *bg = argc > 3 ? argv[3] : nullptr;
 
@@ -97,7 +99,7 @@ int main(int argc, char **argv)
     cairo_surface_t *s2 = frame_with(bg);
     cairo_t *c2 = cairo_create(s2);
     tc::CabNav m;
-    m.section(-2, 9);
+    m.section(-3, 10);
     m.move(1, 0, 19, 3);
     m.move(0, 1, 19, 3);
     m.move(0, 1, 19, 3);
@@ -108,7 +110,7 @@ int main(int argc, char **argv)
         cairo_surface_t *s3 = frame_with(bg);
         cairo_t *c3 = cairo_create(s3);
         tc::CabNav k;
-        k.section(-1, 9);
+        k.section(-1, 10);
         if (which == 1)
             for (int i = 0; i < 3; i++)
                 k.move_stats(cab.sections.back(), 0, 1); // 0 -> 4 -> 8 -> 9: BEST TRACK
@@ -117,11 +119,20 @@ int main(int argc, char **argv)
         tc::draw_cabinet(c3, 1920, 1080, cab, k, res, true);
         cairo_surface_write_to_png(s3, which ? "build/cabinet_stats_fav.png" : "build/cabinet_stats.png");
     }
+    {
+        cairo_surface_t *s5 = frame_with(bg);
+        cairo_t *c5 = cairo_create(s5);
+        tc::CabNav t;
+        t.section(-2, 10);
+        t.move(1, 0, int(cab.sections[8].cards.size()), 3);
+        tc::draw_cabinet(c5, 1920, 1080, cab, t, res, true);
+        cairo_surface_write_to_png(s5, "build/cabinet_tracks.png");
+    }
     tc::Cabinet empty = tc::build_cabinet(b, u, seasons, false, tc::build_stats({}, {}, false), 0);
     cairo_surface_t *s4 = frame_with(bg);
     cairo_t *c4 = cairo_create(s4);
     tc::CabNav e;
-    e.section(-1, 9);
+    e.section(-2, 10);
     tc::draw_cabinet(c4, 1920, 1080, empty, e, res, true);
     cairo_surface_write_to_png(s4, "build/cabinet_stats_empty.png");
     std::printf("%s %s + stats\n", argv[1], argv[2]);
