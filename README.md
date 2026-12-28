@@ -66,17 +66,20 @@ Offline single player only. Trophy Cabinet only reads the race: it never changes
 
 ## The cabinet
 
-Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perfection, Places, Milestones, Rivals, Career, Hall of Fame, Seasons, Stats), trophies fill the middle, and the selected trophy's details sit on the right.
+Open **TROPHY CABINET** on the main menu. Sections run down the left (Wins, Perfection, Places, Milestones, Rivals, Career, Hall of Fame, Seasons, Tracks, Stats), trophies fill the middle, and the selected trophy's details sit on the right.
+
+**Tracks** is your track diary: every circuit you've raced, with your wins, podiums, best finish, poles and fastest laps there, your last result and the trophies you earned there.
 
 **Stats** shows your totals (races, wins, podiums, poles, laps led, fastest laps, wet wins, km driven), your favourites (most-raced track, best track, best team) and your best streaks, all from the races Trophy Cabinet has counted.
 
 - **Keyboard:** arrow keys or WASD to move, Tab / Shift+Tab, Q / E or Page Up / Page Down to change section, Esc to go back.
-- **Mouse:** click a section, a trophy or a stat; click MORE ABOVE / MORE BELOW to scroll.
+- **Mouse:** click a section, a trophy, a track or a stat; click MORE ABOVE / MORE BELOW to scroll.
 - **Controller:** d-pad to move, LB / RB to change section, B to go back.
 
 ## Settings (ADDON SETTINGS)
 
 - **Notifications**: the trophy card, the race notification and the results popup. Off still records everything.
+- **Next up card**: after a race that earns no trophy, a card shows the one you're closest to (on by default).
 - The card has its own entry, **Trophy card**, in the game's HUD editor: move it, resize it or switch it off there.
 - **Minimum race length**: 25% or longer (default), or Any length.
 - **Detailed log**: writes every trophy's verdict after each race to the Swofty log, for bug reports.
@@ -93,6 +96,12 @@ Two switch files in `<Swofty data folder>\addon-storage\moorzii.trophy-cabinet\`
 - `dev_any_length.txt`: 1-lap races count (as tests).
 
 ## Changelog
+
+### 1.2.0
+
+- New TRACKS section: your track diary, with your record at every circuit you've raced, your last result there and the trophies you earned there.
+- New NEXT UP card: after a race that earns no trophy, a card shows the one you're closest to (switch it off in ADDON SETTINGS).
+- Hall of Fame now counts every trophy you've kept, even one your race history can no longer show.
 
 ### 1.1.0
 

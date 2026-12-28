@@ -63,10 +63,10 @@ SWOFTY_SETTING(bool, next_up_card, true); // after a race that earns nothing: th
 namespace {
 
 #ifdef TC_TEST_BUILD
-constexpr const char *kVersion = "v1.1.0-tc2";
+constexpr const char *kVersion = "v1.2.0-tc1";
 constexpr bool kTestBuild = true;
 #else
-constexpr const char *kVersion = "v1.1.0";
+constexpr const char *kVersion = "v1.2.0";
 constexpr bool kTestBuild = false;
 #endif
 
