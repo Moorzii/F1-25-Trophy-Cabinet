@@ -52,6 +52,10 @@
 
 ## Next session: start here
 
+1.2.0 (28 Dec 2026): TRACKS, NEXT UP, Hall of Fame counts kept trophies, Racing Bulls/Cadillac key fix. Brad chose to release it without an in-game test; it was checked with host tests, `sh tests/glue.sh` (whole races through the real addon source against a stand-in SDK) and a compile against the 1.13.65 SDK. **Not yet seen in game:** the TRACKS section and the NEXT UP card. If a player reports a problem, start there and ask for the Swofty log.
+
+The game's own keys: Racing Bulls is `alphatauri`, Cadillac `gm_cadillac`, Austin `texas`, Interlagos `brazil`, Spa `spa_francorchamps`, Qatar `losail`.
+
 v1.0.0 is out. Start from `next`, bump to a `-tc<N>` test label in kVersion for test builds, and set it back to the plain version for a release.
 
 ## Test 3 (13 Dec, career races) and the PR

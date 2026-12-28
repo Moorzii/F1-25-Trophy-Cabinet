@@ -29,7 +29,8 @@ int main(int argc, char **argv)
     tc::CardRes res{"tc_bold", "tc_reg", true};
     const char *ids[] = {"grand_slam", "last_lap_hero", "teammate_destroyer"};
     float slides[] = {1.0f, 1.0f, 0.5f};
-    for (int k = 0; k < 3; k++) {
+    const bool next_only = argc > 3; // any third argument: just the NEXT UP card, in its real place
+    for (int k = 0; k < 3 && !next_only; k++) {
         std::string icon = std::string("tc_") + ids[k] + "_lit";
         ov::load_image(icon, "ui/icons/" + icon + ".png");
         std::string name = tc::card_name(ids[k]), line = tc::card_line(ids[k]);
@@ -42,7 +43,7 @@ int main(int argc, char **argv)
         ov::load_image(icon, "ui/icons/" + icon + ".png");
         std::string name = tc::card_name("double_digits");
         tc::CardView v{"NEXT UP", name, "8 / 10", icon, tc::find_trophy("double_digits")->tier, 1.f, "2 TO GO", 0.8f};
-        float x = tc::kSlotX * 1920, y = tc::kSlotY * 1080 - 3 * 140.f, w = tc::kSlotW * 1920, h = tc::kSlotH * 1080;
+        float x = tc::kSlotX * 1920, y = tc::kSlotY * 1080 - (next_only ? 0.f : 3 * 140.f), w = tc::kSlotW * 1920, h = tc::kSlotH * 1080;
         tc::draw_trophy_card(c, x, y, w, h, v, res);
     }
     cairo_surface_write_to_png(surf, out);

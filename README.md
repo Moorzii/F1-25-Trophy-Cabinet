@@ -102,6 +102,8 @@ Two switch files in `<Swofty data folder>\addon-storage\moorzii.trophy-cabinet\`
 - New TRACKS section: your track diary, with your record at every circuit you've raced, your last result there and the trophies you earned there.
 - New NEXT UP card: after a race that earns no trophy, a card shows the one you're closest to (switch it off in ADDON SETTINGS).
 - Hall of Fame now counts every trophy you've kept, even one your race history can no longer show.
+- Fix: Hometown Hero can now be earned with Racing Bulls (Imola) and Cadillac (Austin). If you've already won there with them, it unlocks when you load 1.2.
+- Fix: Best Team in STATS shows Racing Bulls and Cadillac by name.
 
 ### 1.1.0
 

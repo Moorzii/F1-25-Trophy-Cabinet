@@ -56,7 +56,7 @@ int main(int argc, char **argv)
         un(id);
     b[1].count = 4;
     b[2].count = 4;
-    std::vector<tc::Unlock> u{{"hat_trick", "2026-12-14", "race:2026-12-14:interlagos", false},
+    std::vector<tc::Unlock> u{{"hat_trick", "2026-12-14", "race:2026-12-14:brazil", false},
                               {"maiden_win", "2026-12-13", "race:2026-12-13:melbourne", false},
                               {"phoenix", "2026-12-14", "race:2026-12-14:monaco", false},
                               {"rain_master", "2026-12-14", "race:2026-12-14:spa", false}};
@@ -64,11 +64,11 @@ int main(int argc, char **argv)
     for (int y = 2026; y >= 2008; y--)
         seasons.push_back({y, y == 2026 || y == 2025 || y == 2021 || y == 2017 || y == 2012 || y == 2008, y == 2025});
     std::vector<tc::RaceRecord> rs;
-    const char *tracks[] = {"silverstone", "interlagos", "monza", "spa", "silverstone", "interlagos", "suzuka"};
+    const char *tracks[] = {"silverstone", "brazil", "monza", "spa_francorchamps", "silverstone", "brazil", "suzuka", "melbourne", "texas", "monaco", "bahrain", "imola", "zandvoort"};
     for (int i = 0; i < 48; i++) {
         tc::RaceRecord r;
         r.date = "2026-12-14";
-        r.track = tracks[i % 7];
+        r.track = tracks[i % 13];
         r.team = i % 3 ? "ferrari_26" : "mclaren_26";
         r.grid = i % 5 == 0 ? 1 : 4;
         r.finish_pos = i % 3 == 0 ? 1 : i % 3 == 1 ? 3 : 8;
@@ -82,8 +82,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < 212; i++)
         laps.push_back({false, "2026-12-14", "s" + std::to_string(i / 10), i % 10});
     auto groups = tc::build_stats(rs, laps, false);
-    std::vector<tc::Unlock> wu{{"rain_master", "2026-12-17", "race:2026-12-14:interlagos", false},
-                               {"hat_trick", "2026-12-14", "race:2026-12-14:interlagos", false},
+    std::vector<tc::Unlock> wu{{"rain_master", "2026-12-17", "race:2026-12-14:brazil", false},
+                               {"hat_trick", "2026-12-14", "race:2026-12-14:brazil", false},
                                {"constructors_champion", "2026-12-14", "race:2026-12-14:silverstone", false},
                                {"teammate_destroyer", "2026-12-14", "race:2026-12-14:silverstone", false},
                                {"last_lap_hero", "2026-12-14", "race:2026-12-14:silverstone", false},
