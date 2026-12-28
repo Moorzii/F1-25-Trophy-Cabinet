@@ -174,7 +174,7 @@ inline Cabinet build_cabinet(const std::array<Progress, kTrophyCount> &progress,
                 u = &kPreview;
             }
             s.cards.push_back(cab_detail::trophy_card(t, p, u));
-            if (kept && t.id == "hall_of_fame")
+            if (kept && t.id == "hall_of_fame" && u->date < "2026-12-17") // kept from 1.0, before 1.1's 40 trophies
                 s.cards.back().line2 = "EARNED IN 1.0 (30 TROPHIES)";
             s.total++;
             c.tier_total[int(t.tier)]++;

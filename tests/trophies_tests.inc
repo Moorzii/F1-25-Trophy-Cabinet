@@ -655,3 +655,21 @@ TEST(next_up_ignores_unlocked_and_untouched)
     n = tc::next_up(p);
     CHECK(n && n->id == "loyalty");
 }
+
+// 1.2: Hall of Fame counts trophies kept in trophies.csv, not only the ones the history derives
+TEST(hall_of_fame_due_counts_kept_unlocks)
+{
+    std::array<tc::Progress, tc::kTrophyCount> p{};
+    for (size_t i = 0; i < tc::kTrophyCount; i++) {
+        p[i].id = tc::kTrophies[i].id;
+        p[i].unlocked = p[i].id != "hall_of_fame" && p[i].id != "world_champion";
+    }
+    std::vector<tc::Unlock> u;
+    CHECK(!tc::hall_of_fame_due(p, u, false));
+    u.push_back({"world_champion", "2026-12-20", "career", true}); // a dev unlock doesn't count in a release
+    CHECK(!tc::hall_of_fame_due(p, u, false) && tc::hall_of_fame_due(p, u, true));
+    u.push_back({"world_champion", "2026-12-21", "career", false});
+    CHECK(tc::hall_of_fame_due(p, u, false));
+    u.push_back({"hall_of_fame", "2026-12-22", "career", false}); // already kept: not due again
+    CHECK(!tc::hall_of_fame_due(p, u, false));
+}

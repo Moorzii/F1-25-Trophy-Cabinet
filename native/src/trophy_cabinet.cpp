@@ -288,6 +288,14 @@ std::vector<std::string_view> rederive(const char *source, bool dev)
     State &s = g();
     s.progress = tc::derive(s.races, s.laps, s.facts, dev);
     auto fresh = tc::newly_unlocked(s.progress, s.unlocks, dev);
+    if (std::find(fresh.begin(), fresh.end(), std::string_view("hall_of_fame")) == fresh.end()) {
+        // kept unlocks count too: the history alone may no longer show every trophy you earned
+        std::vector<tc::Unlock> kept = s.unlocks;
+        for (std::string_view id : fresh)
+            kept.push_back({std::string(id), "", source, dev});
+        if (tc::hall_of_fame_due(s.progress, kept, dev))
+            fresh.push_back(tc::find_trophy("hall_of_fame")->id);
+    }
     std::string date = today();
     for (std::string_view id : fresh) {
         tc::Unlock u{std::string(id), date, source, dev};

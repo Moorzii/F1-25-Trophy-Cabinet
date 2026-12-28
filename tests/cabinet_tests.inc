@@ -397,3 +397,12 @@ TEST(tracks_grid_scrolls_and_hits_like_cards)
     CHECK(sh.kind == tc::CabHit::section && sh.index == 9);
     CHECK(tc::cabl::kSecY + 9 * tc::cabl::kSecStep + tc::cabl::kSecH <= 1000);
 }
+
+// 1.2: the 1.0 marker only for a Hall of Fame kept from before 1.1
+TEST(hall_of_fame_marker_needs_a_1_0_date)
+{
+    std::vector<tc::Unlock> u{{"hall_of_fame", "2026-12-20", "race:2026-12-20:monza", false}};
+    tc::Cabinet c = tc::build_cabinet(cab::board({"maiden_win"}), u, {}, false);
+    const tc::CabCard *k = cab::find(c, "hall_of_fame");
+    CHECK(k && k->lit && k->line2 == "Earned at Monza");
+}

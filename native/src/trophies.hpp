@@ -286,6 +286,22 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
     return out;
 }
 
+// Hall of Fame is due when every other trophy is derived from the history or kept in trophies.csv (a dev unlock
+// counts only in a dev run), and Hall of Fame itself isn't kept yet. The derived rule alone misses a trophy that is
+// kept but no longer derivable (a race that failed to save, a career file gone).
+inline bool hall_of_fame_due(const std::array<Progress, kTrophyCount> &progress, std::span<const Unlock> kept, bool dev)
+{
+    auto is_kept = [&](std::string_view id) {
+        return std::any_of(kept.begin(), kept.end(), [&](const Unlock &u) { return u.id == id && (dev || !u.dev); });
+    };
+    if (is_kept("hall_of_fame"))
+        return false;
+    for (const Progress &p : progress)
+        if (p.id != "hall_of_fame" && !p.unlocked && !is_kept(p.id))
+            return false;
+    return true;
+}
+
 // NEXT UP: the counter trophy closest to done (highest count/target, started and not unlocked); a tie goes to the
 // fewest to go, then catalogue order.
 struct NextUp {
