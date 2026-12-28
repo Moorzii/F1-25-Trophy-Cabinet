@@ -673,3 +673,13 @@ TEST(hall_of_fame_due_counts_kept_unlocks)
     u.push_back({"hall_of_fame", "2026-12-22", "career", false}); // already kept: not due again
     CHECK(!tc::hall_of_fame_due(p, u, false));
 }
+
+TEST(next_up_skips_a_kept_trophy)
+{
+    auto p = tc::derive(der::times(8, der::win()), {}, {});
+    std::vector<tc::Unlock> kept{{"double_digits", "2026-12-20", "history", false}};
+    auto n = tc::next_up(p, kept, false);
+    CHECK(n && n->id != "double_digits");
+    kept[0].dev = true; // a dev unlock doesn't count in a release
+    CHECK(tc::next_up(p, kept, false)->id == "double_digits");
+}

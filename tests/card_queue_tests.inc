@@ -162,3 +162,44 @@ TEST(correction_keeps_unlocks_from_elsewhere)
     // hall_of_fame: stored from another race; maiden_win: only a dev unlock, from history; podium_run: not stored
     CHECK(keep.size() == 1 && keep[0] == "marathon_man");
 }
+
+// 1.2: NEXT UP is marked on the queue item, so it can't be mistaken for an unlock of the same trophy
+TEST(next_up_item_is_not_an_unlock_card)
+{
+    tc::CardQueue q;
+    q.push_next("double_digits");
+    auto a = q.tick(1.0, true);
+    CHECK(a && a->id == "double_digits" && a->next);
+    q.push("double_digits"); // earned while the NEXT UP card is still queued
+    q.drop_next();
+    auto b = q.tick(1.0, true);
+    CHECK(b && b->id == "double_digits" && !b->next);
+}
+
+TEST(next_up_never_drains_to_the_popup)
+{
+    tc::CardQueue q;
+    q.push("hat_trick");
+    q.push_next("double_digits");
+    q.push("double_digits");
+    auto left = q.drain();
+    CHECK(left.size() == 2 && left[0] == "hat_trick" && left[1] == "double_digits" && q.empty());
+    q.push_next("loyalty");
+    CHECK(q.drain().empty() && q.empty());
+}
+
+// 1.2: a Hall of Fame this race unlocked goes when the correction takes back a trophy it needed
+TEST(correction_takes_back_a_hall_of_fame_it_completed)
+{
+    std::array<tc::Progress, tc::kTrophyCount> p{};
+    for (size_t i = 0; i < tc::kTrophyCount; i++) {
+        p[i].id = tc::kTrophies[i].id;
+        p[i].unlocked = p[i].id != "hall_of_fame" && p[i].id != "marathon_man" && p[i].id != "world_champion";
+    }
+    const char *src = "race:2026-12-28:spa";
+    std::vector<tc::Unlock> u{{"world_champion", "2026-12-20", "career", false}, {"hall_of_fame", "2026-12-28", src, false}};
+    CHECK(tc::hall_of_fame_lost(p, u, src, false));                       // marathon_man was taken back
+    CHECK(!tc::hall_of_fame_lost(p, u, "race:2026-12-28:monza", false)); // another race earned it: it stays
+    u.push_back({"marathon_man", "2026-12-20", "history", false});
+    CHECK(!tc::hall_of_fame_lost(p, u, src, false)); // still complete
+}

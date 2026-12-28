@@ -302,6 +302,21 @@ inline bool hall_of_fame_due(const std::array<Progress, kTrophyCount> &progress,
     return true;
 }
 
+// After a correction: the Hall of Fame this race (source) unlocked no longer has every other trophy behind it.
+inline bool hall_of_fame_lost(const std::array<Progress, kTrophyCount> &progress, std::span<const Unlock> kept,
+                              std::string_view source, bool dev)
+{
+    std::vector<Unlock> others;
+    bool from_here = false;
+    for (const Unlock &u : kept) {
+        if (u.id != "hall_of_fame")
+            others.push_back(u);
+        else if (u.source == source)
+            from_here = true;
+    }
+    return from_here && !hall_of_fame_due(progress, others, dev);
+}
+
 // NEXT UP: the counter trophy closest to done (highest count/target, started and not unlocked); a tie goes to the
 // fewest to go, then catalogue order.
 struct NextUp {
@@ -310,11 +325,14 @@ struct NextUp {
     std::string to_go; // "2 TO GO"
 };
 
-inline std::optional<NextUp> next_up(const std::array<Progress, kTrophyCount> &progress)
+inline std::optional<NextUp> next_up(const std::array<Progress, kTrophyCount> &progress,
+                                     std::span<const Unlock> kept = {}, bool dev = false)
 {
     const Progress *best = nullptr;
     for (const Progress &p : progress) {
         if (p.unlocked || p.target <= 0 || p.count <= 0 || p.count >= p.target)
+            continue;
+        if (std::any_of(kept.begin(), kept.end(), [&](const Unlock &u) { return u.id == p.id && (dev || !u.dev); }))
             continue;
         if (!best) {
             best = &p;

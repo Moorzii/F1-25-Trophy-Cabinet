@@ -24,9 +24,16 @@ public:
     struct Shown {
         std::string_view id;
         float slide; // 0: off-screen to the right .. 1: in place
+        bool next = false; // the NEXT UP card, not an unlock
     };
 
-    void push(std::string_view id) { items_.push_back({id, 0.0}); }
+    void push(std::string_view id) { items_.push_back({id, 0.0, false}); }
+    // The NEXT UP card: the trophy closest to done. Never handed to the popup.
+    void push_next(std::string_view id) { items_.push_back({id, 0.0, true}); }
+    void drop_next()
+    {
+        items_.erase(std::remove_if(items_.begin(), items_.end(), [](const Item &i) { return i.next; }), items_.end());
+    }
     bool empty() const { return items_.empty(); }
     size_t size() const { return items_.size(); }
 
@@ -40,9 +47,9 @@ public:
             items_.pop_front(); // shown whole; the next one starts from its first frame
             if (items_.empty())
                 return std::nullopt;
-            return Shown{items_.front().id, 0.f};
+            return Shown{items_.front().id, 0.f, items_.front().next};
         }
-        return Shown{c.id, slide_at(c.t)};
+        return Shown{c.id, slide_at(c.t), c.next};
     }
 
     // Takes a trophy out of the queue, on screen or waiting (a result correction took it away).
@@ -57,7 +64,8 @@ public:
     {
         std::vector<std::string_view> out;
         for (const Item &i : items_)
-            out.push_back(i.id);
+            if (!i.next)
+                out.push_back(i.id);
         items_.clear();
         return out;
     }
@@ -78,6 +86,7 @@ private:
     struct Item {
         std::string_view id;
         double t;
+        bool next;
     };
     std::deque<Item> items_;
 };

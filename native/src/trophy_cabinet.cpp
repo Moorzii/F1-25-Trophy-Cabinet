@@ -221,8 +221,7 @@ struct State {
     std::vector<std::string> flow_names; // flow states seen since the last session unload
     bool multiplayer_flow = false;
     std::vector<std::string_view> pending_popup;
-    // the NEXT UP card in the queue: its trophy id (never the popup's), progress and "N TO GO"
-    std::string_view next_up_id;
+    // the queued NEXT UP card's progress and "N TO GO"
     int next_up_count = 0, next_up_target = 0;
     std::string next_up_to_go;
     tc::FinalGate gate;
@@ -445,20 +444,20 @@ void queue_cards(const std::vector<std::string_view> &ids)
 void queue_next_up(bool nothing_new)
 {
     State &s = g();
+    s.cards.drop_next(); // an earlier race's
     if (!nothing_new || !next_up_card || !notifications || !cards_available())
         return;
-    auto n = tc::next_up(s.at_final);
+    auto n = tc::next_up(s.at_final, s.unlocks, s.dev);
     if (!n) {
         if (detailed_log)
             tlog("next up: no trophy in progress");
         return;
     }
     load_icon("tc_" + std::string(n->id) + "_dim");
-    s.next_up_id = n->id;
     s.next_up_count = n->count;
     s.next_up_target = n->target;
     s.next_up_to_go = n->to_go;
-    s.cards.push(n->id);
+    s.cards.push_next(n->id);
     tlog("card: next up %.*s %d / %d", int(n->id.size()), n->id.data(), n->count, n->target);
 }
 
@@ -467,8 +466,6 @@ void cards_to_popup(const char *why)
 {
     State &s = g();
     auto left = s.cards.drain();
-    left.erase(std::remove(left.begin(), left.end(), s.next_up_id), left.end()); // NEXT UP never goes to the popup
-    s.next_up_id = {};
     if (left.empty())
         return;
     tlog("%zu card(s) not shown (%s): they go to the popup", left.size(), why);
@@ -482,7 +479,7 @@ void tick_cards(double dt, bool may_draw)
     auto shown = s.cards.tick(dt, may_draw);
     CardPaint p;
     p.stamp = std::chrono::steady_clock::now();
-    if (shown && shown->id == s.next_up_id) {
+    if (shown && shown->next) {
         const tc::Trophy *t = tc::find_trophy(shown->id);
         p.have = t != nullptr;
         p.next = true;
@@ -995,6 +992,7 @@ void settle(int64_t why)
             tlog("restart: this attempt is thrown away");
         s.begun = false; // the restarted session begins afresh on its first frame
         s.settled_final = false;
+        s.cards.drop_next(); // don't carry it into the new attempt
         return;
     }
     if (s.settled_final) {
@@ -1112,7 +1110,7 @@ void correct_at_end()
         if (tc::revocable(std::span<const std::string_view>(&id, 1), s.unlocks, source).empty())
             tlog("correction: %.*s no longer holds, but it was earned before this race, so it stays", int(id.size()),
                  id.data());
-    for (std::string_view id : tc::revocable(rev.revoked, s.unlocks, source)) {
+    auto revoke = [&](std::string_view id) {
         s.cards.remove(id);
         s.pending_popup.erase(std::remove(s.pending_popup.begin(), s.pending_popup.end(), id), s.pending_popup.end());
         s.unlocks.erase(std::remove_if(s.unlocks.begin(), s.unlocks.end(), [&](const tc::Unlock &u) { return u.id == id; }),
@@ -1123,7 +1121,12 @@ void correct_at_end()
             tlog("correction: revoked %.*s (it no longer holds; trophies.csv %s)", int(id.size()), id.data(),
                  st::name(res));
         }
-    }
+    };
+    for (std::string_view id : tc::revocable(rev.revoked, s.unlocks, source))
+        revoke(id);
+    if (tc::hall_of_fame_lost(at_end, s.unlocks, source, s.dev))
+        revoke("hall_of_fame");
+    s.cards.drop_next(); // its count came from the result before the correction
     auto fresh = rederive(("race:" + r->date + ":" + r->track).c_str(), s.dev);
     s.pending_popup.insert(s.pending_popup.end(), fresh.begin(), fresh.end());
     s.screen_dirty = true;
