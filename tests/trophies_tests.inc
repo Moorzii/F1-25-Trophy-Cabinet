@@ -620,3 +620,38 @@ TEST(hometown_hero_accepts_track_name_styles)
     CHECK(tc::home_race("mclaren", "great_britain") && tc::home_race("williams", "silverstone"));
     CHECK(tc::home_race("ferrari", "italy") && !tc::home_race("ferrari", "texas"));
 }
+
+// 1.2: NEXT UP, the counter trophy closest to done
+TEST(next_up_picks_the_closest_counter)
+{
+    auto p = tc::derive(der::times(8, der::win()), {}, {}); // double_digits 8/10, half_century 8/50, pole_sitter 0/10
+    auto n = tc::next_up(p);
+    CHECK(n && n->id == "double_digits" && n->count == 8 && n->target == 10 && n->to_go == "2 TO GO");
+}
+
+TEST(next_up_ignores_unlocked_and_untouched)
+{
+    std::array<tc::Progress, tc::kTrophyCount> p{};
+    for (size_t i = 0; i < tc::kTrophyCount; i++) {
+        p[i].id = tc::kTrophies[i].id;
+        p[i].target = tc::kTrophies[i].target;
+    }
+    CHECK(!tc::next_up(p)); // nothing started
+    auto at = [&](std::string_view id) -> tc::Progress & {
+        for (auto &x : p)
+            if (x.id == id)
+                return x;
+        return p[0];
+    };
+    at("double_digits").count = 10;
+    at("double_digits").unlocked = true;  // done: skipped
+    at("loyalty").count = 15;             // 15/20 = 0.75, 5 to go
+    at("pole_sitter").count = 15 * 10 / 20 + 0; // 7/10 = 0.7
+    at("storm_chaser").count = 4;         // 4/5 = 0.8: the closest
+    auto n = tc::next_up(p);
+    CHECK(n && n->id == "storm_chaser" && n->to_go == "1 TO GO");
+    at("storm_chaser").count = 3;         // 0.6
+    at("journeyman").count = 3;           // 3/5 = 0.6, tie: fewer to go wins (journeyman 2 vs storm 2), then catalogue order
+    n = tc::next_up(p);
+    CHECK(n && n->id == "loyalty");
+}

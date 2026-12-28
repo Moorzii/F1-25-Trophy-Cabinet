@@ -48,6 +48,8 @@ struct CardView {
     std::string_view label, name, line, icon_id;
     Tier tier = Tier::bronze;
     float slide = 1; // 0: off-screen to the right .. 1: in place
+    std::string_view right; // NEXT UP: the header's right-hand text, "2 TO GO"
+    float progress = -1;    // NEXT UP: 0..1 draws a progress bar under the name (and line becomes "8 / 10")
 };
 
 namespace card_detail {
@@ -94,6 +96,10 @@ inline void draw_trophy_card(ov::Paint *p, float x, float y, float w, float h, c
     ov::rect(p, X(0), Y(0), kCardW * s, kCardHead * s, kHeadBg);
     ov::TextStyle head = style(reg, 21 * s, kWhite, left | middle);
     ov::text(p, X(16 + kCardBar), Y(kCardHead / 2), head, v.label);
+    if (!v.right.empty()) {
+        ov::TextStyle r = style(res.bold, 17 * s, kSub, right | middle);
+        ov::text(p, X(kCardW - 16), Y(kCardHead / 2), r, v.right);
+    }
     // body
     ov::rect(p, X(0), Y(kCardHead), kCardW * s, kCardBody * s, kRowBg);
     ov::rect(p, X(0), Y(0), kCardBar * s, kCardH * s, tier_rgba(v.tier));
@@ -104,6 +110,18 @@ inline void draw_trophy_card(ov::Paint *p, float x, float y, float w, float h, c
         tx += icon + 14;
     }
     const float room = (kCardW - tx - 14) * s;
+    if (v.progress >= 0) { // NEXT UP: name, a progress bar in the tier's colour, then "8 / 10"
+        ov::TextStyle name = style(res.bold, 24 * s, kWhite, left | middle);
+        fit(p, name, v.name, room);
+        ov::text(p, X(tx), Y(kCardHead + 20), name, v.name);
+        const float bw = kCardW - tx - 24;
+        ov::rect(p, X(tx), Y(kCardHead + 37), bw * s, 6 * s, 0xFFFFFF26u);
+        ov::rect(p, X(tx), Y(kCardHead + 37), bw * std::clamp(v.progress, 0.f, 1.f) * s, 6 * s, tier_rgba(v.tier));
+        ov::TextStyle l = style(reg, 16 * s, kSub, left | middle);
+        ov::text(p, X(tx), Y(kCardHead + 60), l, v.line);
+        ov::pop_opacity(p);
+        return;
+    }
     ov::TextStyle line = style(reg, 18 * s, kSub, left | middle);
     ov::TextStyle fitted = line;
     fit(p, fitted, v.line, room);

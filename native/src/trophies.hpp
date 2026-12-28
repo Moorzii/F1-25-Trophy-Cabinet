@@ -286,6 +286,34 @@ inline std::array<Progress, kTrophyCount> derive(std::span<const RaceRecord> all
     return out;
 }
 
+// NEXT UP: the counter trophy closest to done (highest count/target, started and not unlocked); a tie goes to the
+// fewest to go, then catalogue order.
+struct NextUp {
+    std::string_view id;
+    int count = 0, target = 0;
+    std::string to_go; // "2 TO GO"
+};
+
+inline std::optional<NextUp> next_up(const std::array<Progress, kTrophyCount> &progress)
+{
+    const Progress *best = nullptr;
+    for (const Progress &p : progress) {
+        if (p.unlocked || p.target <= 0 || p.count <= 0 || p.count >= p.target)
+            continue;
+        if (!best) {
+            best = &p;
+            continue;
+        }
+        // compare count/target without floating point: p.count * best.target vs best.count * p.target
+        long long a = (long long)p.count * best->target, b = (long long)best->count * p.target;
+        if (a > b || (a == b && p.target - p.count < best->target - best->count))
+            best = &p;
+    }
+    if (!best)
+        return std::nullopt;
+    return NextUp{best->id, best->count, best->target, std::to_string(best->target - best->count) + " TO GO"};
+}
+
 inline std::vector<std::string_view> newly_unlocked(const std::array<Progress, kTrophyCount> &now, std::span<const Unlock> known,
                                                     bool dev = false)
 {

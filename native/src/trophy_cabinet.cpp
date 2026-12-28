@@ -58,6 +58,7 @@ namespace ga = swofty::game_assets;
 SWOFTY_SETTING(bool, notifications, true);
 SWOFTY_SETTING(std::string_view, min_length, "quarter"); // "quarter" (25% or longer) or "any"
 SWOFTY_SETTING(bool, detailed_log, false);
+SWOFTY_SETTING(bool, next_up_card, true); // after a race that earns nothing: the trophy you are closest to
 
 namespace {
 
@@ -178,7 +179,9 @@ struct SessionFacts {
 // What the paint thread draws: a copy of the card on screen now, made on the frame thread.
 struct CardPaint {
     bool have = false;
-    std::string id, name, line, icon;
+    bool next = false; // the NEXT UP card
+    std::string id, name, line, icon, right;
+    float progress = -1;
     bool icon_ok = false;
     tc::Tier tier = tc::Tier::bronze;
     float slide = 0;
@@ -218,6 +221,10 @@ struct State {
     std::vector<std::string> flow_names; // flow states seen since the last session unload
     bool multiplayer_flow = false;
     std::vector<std::string_view> pending_popup;
+    // the NEXT UP card in the queue: its trophy id (never the popup's), progress and "N TO GO"
+    std::string_view next_up_id;
+    int next_up_count = 0, next_up_target = 0;
+    std::string next_up_to_go;
     tc::FinalGate gate;
     tc::CardQueue cards;
     bool settled_final = false;  // this race was settled at its final result
@@ -426,11 +433,34 @@ void queue_cards(const std::vector<std::string_view> &ids)
     }
 }
 
+// NEXT UP: after a counted race that earned nothing, one card for the trophy closest to done (never the popup).
+void queue_next_up(bool nothing_new)
+{
+    State &s = g();
+    if (!nothing_new || !next_up_card || !notifications || !cards_available())
+        return;
+    auto n = tc::next_up(s.at_final);
+    if (!n) {
+        if (detailed_log)
+            tlog("next up: no trophy in progress");
+        return;
+    }
+    load_icon("tc_" + std::string(n->id) + "_dim");
+    s.next_up_id = n->id;
+    s.next_up_count = n->count;
+    s.next_up_target = n->target;
+    s.next_up_to_go = n->to_go;
+    s.cards.push(n->id);
+    tlog("card: next up %.*s %d / %d", int(n->id.size()), n->id.data(), n->count, n->target);
+}
+
 // Cards not yet shown whole go to the popup (the session ended, or the game went to the menus).
 void cards_to_popup(const char *why)
 {
     State &s = g();
     auto left = s.cards.drain();
+    left.erase(std::remove(left.begin(), left.end(), s.next_up_id), left.end()); // NEXT UP never goes to the popup
+    s.next_up_id = {};
     if (left.empty())
         return;
     tlog("%zu card(s) not shown (%s): they go to the popup", left.size(), why);
@@ -444,7 +474,20 @@ void tick_cards(double dt, bool may_draw)
     auto shown = s.cards.tick(dt, may_draw);
     CardPaint p;
     p.stamp = std::chrono::steady_clock::now();
-    if (shown) {
+    if (shown && shown->id == s.next_up_id) {
+        const tc::Trophy *t = tc::find_trophy(shown->id);
+        p.have = t != nullptr;
+        p.next = true;
+        p.id = "next:" + std::string(shown->id);
+        p.name = tc::card_name(shown->id);
+        p.line = std::to_string(s.next_up_count) + " / " + std::to_string(s.next_up_target);
+        p.right = s.next_up_to_go;
+        p.progress = s.next_up_target ? float(s.next_up_count) / float(s.next_up_target) : 0.f;
+        p.icon = "tc_" + std::string(shown->id) + "_dim";
+        p.icon_ok = std::find(s.icons_loaded.begin(), s.icons_loaded.end(), p.icon) != s.icons_loaded.end();
+        p.tier = t ? t->tier : tc::Tier::bronze;
+        p.slide = shown->slide;
+    } else if (shown) {
         const tc::Trophy *t = tc::find_trophy(shown->id);
         p.have = t != nullptr;
         p.id = std::string(shown->id);
@@ -498,7 +541,12 @@ void paint(SwoftyPaint *p, void *)
     }
     tc::CardRes res{g_bold_ok ? std::string_view("tc_bold") : std::string_view(),
                     g_reg_ok ? std::string_view("tc_reg") : std::string_view(), v.icon_ok};
-    tc::CardView cv{tc::kCardLabel, v.name, v.line, v.icon, v.tier, at.editor_open ? 1.f : v.slide};
+    tc::CardView cv{fresh && v.next ? std::string_view("NEXT UP") : tc::kCardLabel, v.name, v.line, v.icon, v.tier,
+                    at.editor_open ? 1.f : v.slide, {}, -1.f};
+    if (fresh && v.next) {
+        cv.right = v.right;
+        cv.progress = v.progress;
+    }
     tc::draw_trophy_card(p, at.x, at.y, at.w, at.h, cv, res, at.opacity);
 }
 
@@ -1012,6 +1060,7 @@ void settle_final()
     auto fresh = rederive(("race:" + r.date + ":" + r.track).c_str(), s.dev);
     s.at_final = tc::derive(s.races, s.laps, s.facts, s.dev);
     queue_cards(fresh);
+    queue_next_up(fresh.empty());
 }
 
 // session.end after a final-result settle: the result is read again. A change rewrites the race's line, takes

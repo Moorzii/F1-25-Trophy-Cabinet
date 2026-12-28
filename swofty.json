@@ -4,7 +4,7 @@
   "name": "Trophy Cabinet",
   "version": "1.1.0",
   "author": "Moorzii",
-  "description": "Earn 40 trophies and a trophy for every season you own, in Grand Prix, Career, My Team and Instant Race. A card swipes in when you earn one, and your cabinet and stats live on the main menu.",
+  "description": "Earn 40 trophies and a trophy for every season you own, in Grand Prix, Career, My Team and Instant Race. A card swipes in when you earn one, and your cabinet, track diary and stats live on the main menu.",
   "license": "MIT",
   "repository": "https://github.com/Moorzii/F1-25-Trophy-Cabinet",
   "icon": "icon.png",
@@ -34,6 +34,14 @@
       "type": "toggle",
       "label": "Notifications",
       "description": "Announce new trophies: the trophy card after the line, a race notification on track, and a popup back in the menus.",
+      "default": true,
+      "binds": "native"
+    },
+    {
+      "id": "next_up_card",
+      "type": "toggle",
+      "label": "Next up card",
+      "description": "After a race that earns no trophy, a card shows the one you're closest to.",
       "default": true,
       "binds": "native"
     },

@@ -33,8 +33,16 @@ int main(int argc, char **argv)
         std::string icon = std::string("tc_") + ids[k] + "_lit";
         ov::load_image(icon, "ui/icons/" + icon + ".png");
         std::string name = tc::card_name(ids[k]), line = tc::card_line(ids[k]);
-        tc::CardView v{tc::kCardLabel, name, line, icon, tc::find_trophy(ids[k])->tier, slides[k]};
+        tc::CardView v{tc::kCardLabel, name, line, icon, tc::find_trophy(ids[k])->tier, slides[k], {}, -1.f};
         float x = tc::kSlotX * 1920, y = tc::kSlotY * 1080 - k * 140.f, w = tc::kSlotW * 1920, h = tc::kSlotH * 1080;
+        tc::draw_trophy_card(c, x, y, w, h, v, res);
+    }
+    { // the 1.2 NEXT UP card, above the others
+        std::string icon = "tc_double_digits_dim";
+        ov::load_image(icon, "ui/icons/" + icon + ".png");
+        std::string name = tc::card_name("double_digits");
+        tc::CardView v{"NEXT UP", name, "8 / 10", icon, tc::find_trophy("double_digits")->tier, 1.f, "2 TO GO", 0.8f};
+        float x = tc::kSlotX * 1920, y = tc::kSlotY * 1080 - 3 * 140.f, w = tc::kSlotW * 1920, h = tc::kSlotH * 1080;
         tc::draw_trophy_card(c, x, y, w, h, v, res);
     }
     cairo_surface_write_to_png(surf, out);
