@@ -108,3 +108,11 @@ TEST(stats_km_counts_finished_races_only)
     dnf.length_km = 305;
     CHECK(st::line(tc::build_stats(std::vector<tc::RaceRecord>{fin, dnf}, {}, false), "KM DRIVEN")->value == "100");
 }
+
+TEST(stats_best_team_shows_the_real_name)
+{
+    auto name = [](const char *key) {
+        return st::line(tc::build_stats(std::vector<tc::RaceRecord>{st::race(1, "a", key)}, {}, false), "BEST TEAM")->value;
+    };
+    CHECK(name("alphatauri_26") == "RACING BULLS" && name("gm_cadillac_26") == "CADILLAC" && name("haas_26") == "HAAS");
+}

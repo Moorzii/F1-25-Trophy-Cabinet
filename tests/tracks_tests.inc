@@ -64,3 +64,20 @@ TEST(tracks_dev_races_only_when_asked)
     CHECK(tc::build_tracks(rs, {}, false).size() == 1 && tc::build_tracks(rs, {}, true).size() == 2);
     CHECK(tc::build_tracks({}, {}, false).empty());
 }
+
+TEST(tracks_best_track_agrees_with_stats_on_a_tie)
+{
+    // two wins each; aaa was raced last, but bbb was won last: STATS says bbb
+    std::vector<tc::RaceRecord> rs{trk2::race("aaa", 1), trk2::race("aaa", 1), trk2::race("bbb", 1),
+                                   trk2::race("bbb", 1), trk2::race("aaa", 5)};
+    tc::CabSection s;
+    s.tracks = true;
+    s.track_rows = tc::build_tracks(rs, {}, false);
+    CHECK(s.track_rows[0].key == "aaa" && tc::track_tag(s, 0) == "MOST RACED" && tc::track_tag(s, 1) == "YOUR BEST TRACK");
+}
+
+TEST(tracks_last_time_without_a_grid_slot)
+{
+    auto t = tc::build_tracks(std::vector<tc::RaceRecord>{trk2::race("spa", 4, 0)}, {}, false);
+    CHECK(t[0].last_time == "P4, 14 DEC 2026");
+}

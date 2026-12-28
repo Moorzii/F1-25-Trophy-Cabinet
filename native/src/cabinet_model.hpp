@@ -249,7 +249,7 @@ inline std::string track_tag(const CabSection &s, int i)
     for (int k = 0; k < int(s.track_rows.size()); k++) {
         const TrackRow &t = s.track_rows[size_t(k)];
         if (t.wins && (best < 0 || t.wins > s.track_rows[size_t(best)].wins ||
-                       (t.wins == s.track_rows[size_t(best)].wins && t.last_index > s.track_rows[size_t(best)].last_index)))
+                       (t.wins == s.track_rows[size_t(best)].wins && t.last_win > s.track_rows[size_t(best)].last_win)))
             best = k;
     }
     if (i == best)

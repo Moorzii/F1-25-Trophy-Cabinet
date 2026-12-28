@@ -251,7 +251,9 @@ inline void track_details(const Frame &F, const CabSection &s, int i)
     text_fit(F, x + 40, y + 504, t->last_time, 20, w - 80, kDesc, false, left);
     if (!t->earned.empty()) {
         text(F, x + 40, y + 552, "EARNED HERE", 18, kSubText, true);
-        text_fit(F, x + 40, y + 582, earned_line(*t), 20, w - 80, kDesc, false, left);
+        auto lines = wrap(F, earned_line(*t), 18, w - 80);
+        for (size_t k = 0; k < lines.size() && k < 2; k++) // three long names take two lines
+            text(F, x + 40, y + 580 + float(k) * 26, lines[k], 18, kDesc, false);
     }
 }
 

@@ -683,3 +683,24 @@ TEST(next_up_skips_a_kept_trophy)
     kept[0].dev = true; // a dev unlock doesn't count in a release
     CHECK(tc::next_up(p, kept, false)->id == "double_digits");
 }
+
+TEST(next_up_leaves_out_hall_of_fame)
+{
+    std::array<tc::Progress, tc::kTrophyCount> p{};
+    for (size_t i = 0; i < tc::kTrophyCount; i++) {
+        p[i].id = tc::kTrophies[i].id;
+        p[i].unlocked = p[i].id != "hall_of_fame" && p[i].id != "world_champion";
+    }
+    p.back().count = 38;
+    p.back().target = 39;
+    CHECK(!tc::next_up(p));
+}
+
+// 1.2: the game's own keys (from a real install): Racing Bulls is "alphatauri", Cadillac is "gm_cadillac"
+TEST(hometown_hero_uses_the_games_team_keys)
+{
+    CHECK(tc::home_race(tc::team_family("alphatauri_26"), "imola") && tc::home_race(tc::team_family("alphatauri"), "imola"));
+    CHECK(tc::home_race(tc::team_family("gm_cadillac_26"), "texas"));
+    CHECK(tc::home_race(tc::team_family("haas_26"), "texas") && tc::home_race(tc::team_family("aston_martin_26"), "silverstone"));
+    CHECK(!tc::home_race(tc::team_family("alphatauri_26"), "silverstone"));
+}

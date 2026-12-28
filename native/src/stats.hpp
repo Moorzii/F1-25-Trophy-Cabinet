@@ -66,6 +66,12 @@ inline std::string title(std::string_view key) // "red_bull" -> "Red Bull"
     return o;
 }
 
+// The team families the game keys under another name than the one it shows.
+inline std::string team_key_shown(const std::string &family)
+{
+    return family == "alphatauri" ? "racing_bulls" : family == "gm_cadillac" ? "cadillac" : family;
+}
+
 inline std::string plural(int n, const char *one, const char *many)
 {
     return std::to_string(n) + " " + (n == 1 ? one : many);
@@ -184,12 +190,12 @@ inline std::vector<StatGroup> build_stats(std::span<const RaceRecord> all, std::
     }
     favs.lines.push_back(std::move(bt));
     auto [team, team_n] = team_wins.top();
-    StatLine tm{"BEST TEAM", team.empty() ? "-" : shout(team), team.empty() ? "" : plural(team_n, "WIN", "WINS"),
+    StatLine tm{"BEST TEAM", team.empty() ? "-" : shout(team_key_shown(team)), team.empty() ? "" : plural(team_n, "WIN", "WINS"),
                 "The team you have won the most with, across seasons.", {}};
     if (!team.empty()) {
         auto [next, next_n] = team_wins.top(team);
         if (!next.empty())
-            tm.extra.push_back("Next best: " + title(next) + ", " + std::to_string(next_n) + (next_n == 1 ? " win" : " wins"));
+            tm.extra.push_back("Next best: " + title(team_key_shown(next)) + ", " + std::to_string(next_n) + (next_n == 1 ? " win" : " wins"));
     }
     favs.lines.push_back(std::move(tm));
 

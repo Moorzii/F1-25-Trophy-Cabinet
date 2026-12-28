@@ -20,6 +20,7 @@ struct TrackRow {
     int races = 0, wins = 0, podiums = 0, poles = 0, fastest = 0;
     int best = 0;           // best finishing position; 0: never finished there
     size_t last_index = 0;  // the latest race there, for sorting
+    size_t last_win = 0;    // the latest win there: breaks a tie for the best track, as STATS does
     std::string tile_line;  // "7 RACES   BEST P1"
     std::string last_time;  // "P1 from P8 in the wet, 17 DEC 2026"
     std::vector<std::string> earned; // trophy names earned in races here, oldest first
@@ -80,8 +81,10 @@ inline std::vector<TrackRow> build_tracks(std::span<const RaceRecord> races, std
         if (finished(r) && r.finish_pos > 0 && (t.best == 0 || r.finish_pos < t.best))
             t.best = r.finish_pos;
         t.last_index = i;
+        if (is_win(r))
+            t.last_win = i;
         std::string result = finished(r) ? "P" + std::to_string(r.finish_pos) : "DNF";
-        t.last_time = result + " from P" + std::to_string(r.grid) + (r.wet ? " in the wet" : "") + ", " +
+        t.last_time = result + (r.grid > 0 ? " from P" + std::to_string(r.grid) : std::string()) + (r.wet ? " in the wet" : "") + ", " +
                       date_text(r.date);
     }
     for (TrackRow &t : rows) {

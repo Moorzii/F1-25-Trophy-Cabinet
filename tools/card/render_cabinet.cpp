@@ -83,7 +83,11 @@ int main(int argc, char **argv)
         laps.push_back({false, "2026-12-14", "s" + std::to_string(i / 10), i % 10});
     auto groups = tc::build_stats(rs, laps, false);
     std::vector<tc::Unlock> wu{{"rain_master", "2026-12-17", "race:2026-12-14:interlagos", false},
-                               {"hat_trick", "2026-12-14", "race:2026-12-14:interlagos", false}};
+                               {"hat_trick", "2026-12-14", "race:2026-12-14:interlagos", false},
+                               {"constructors_champion", "2026-12-14", "race:2026-12-14:silverstone", false},
+                               {"teammate_destroyer", "2026-12-14", "race:2026-12-14:silverstone", false},
+                               {"last_lap_hero", "2026-12-14", "race:2026-12-14:silverstone", false},
+                               {"maiden_win", "2026-12-14", "race:2026-12-14:silverstone", false}};
     tc::Cabinet cab = tc::build_cabinet(b, u, seasons, false, groups, 48, tc::build_tracks(rs, wu, false));
     tc::CardRes res{"tc_bold", "tc_reg", true};
     const char *bg = argc > 3 ? argv[3] : nullptr;

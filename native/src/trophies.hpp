@@ -61,6 +61,8 @@ inline bool home_race(std::string_view family, std::string_view track)
         {"ferrari", "monza"},          {"ferrari", "imola"},         {"mclaren", "silverstone"},
         {"williams", "silverstone"},   {"mercedes", "silverstone"},  {"aston_martin", "silverstone"},
         {"red_bull", "silverstone"},   {"alpine", "silverstone"},    {"racing_bulls", "imola"},
+        {"alphatauri", "imola"},       {"gm_cadillac", "austin"}, // the game's own keys for Racing Bulls and Cadillac
+       
         {"haas", "austin"},            {"cadillac", "austin"}};
     std::string f = low(family), t = low(track);
     // the same circuit under the game's other naming style (some tracks go by place, "brazil", "melbourne")
@@ -330,8 +332,8 @@ inline std::optional<NextUp> next_up(const std::array<Progress, kTrophyCount> &p
 {
     const Progress *best = nullptr;
     for (const Progress &p : progress) {
-        if (p.unlocked || p.target <= 0 || p.count <= 0 || p.count >= p.target)
-            continue;
+        if (p.unlocked || p.target <= 0 || p.count <= 0 || p.count >= p.target || p.id == "hall_of_fame")
+            continue; // Hall of Fame's own count leaves out kept trophies
         if (std::any_of(kept.begin(), kept.end(), [&](const Unlock &u) { return u.id == p.id && (dev || !u.dev); }))
             continue;
         if (!best) {

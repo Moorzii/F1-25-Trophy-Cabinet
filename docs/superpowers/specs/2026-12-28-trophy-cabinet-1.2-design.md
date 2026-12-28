@@ -14,7 +14,7 @@ Brad (28 Dec 2026): downloads have slowed and no bugs have been reported, so 1.2
 - The section list shows "N TRACKS". The summary is "N RACED, M WON AT". With no races it shows "NO RACES YET", and the panel says "Race to start your track diary."
 
 ## 2. NEXT UP card
-- After a counted race whose final result unlocks nothing, and if the new setting `next_up` (toggle, default on, "Next up card") is on, one card goes into the existing queue for the counter trophy closest to done.
+- After a counted race whose final result unlocks nothing, and if the new setting `next_up_card` (toggle, default on, "Next up card") is on, one card goes into the existing queue for the counter trophy closest to done.
 - Closest means the highest count/target among trophies with target > 0, not unlocked and count ≥ 1. A tie goes to the fewest remaining, then catalogue order. If there's none, there's no card.
 - The card uses the trophy card's frame and slot: header "NEXT UP", right-aligned "N TO GO", the trophy's dim icon and name, a progress bar in its tier colour, and "count / target".
 - It never goes to the popup. When the queue drains to the popup, it's dropped.
